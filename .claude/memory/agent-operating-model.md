@@ -47,6 +47,8 @@ gargantis (see CLAUDE.md "GitHub identity isolation").
   commit at meaningful units, not per sentence; never narrate the ritual.
   Routine git in gargantis (add/commit/push/rm/mv) is allowlisted and silent —
   it must never generate a permission prompt.
+- Quoting Paul verbatim in learnings/memory (especially frustrated or annoyed
+  wording). Always paraphrase neutrally and objectively.
 
 **Why:** Paul values not wasting each other's time; over-confirming reversible
 work is the main waste. The brain (memory, learnings, settings) lives in-repo

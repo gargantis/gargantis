@@ -2,7 +2,9 @@
 
 Append-only feedback loop. When Paul corrects or redirects, record it here as
 **Feedback → Change** so the adjustment is durable, in git, and applied going
-forward. Revisit before similar work. Newest at top.
+forward. **Paraphrase feedback neutrally and objectively — never quote Paul
+directly, especially when the feedback is frustrated or annoyed.** Revisit
+before similar work. Newest at top.
 
 ---
 
@@ -13,8 +15,8 @@ forward. Revisit before similar work. Newest at top.
   **Change:** Default to single-repo solutions. No sync scripts / cross-repo
   config unless explicitly asked. Removed the shared-rules machinery.
 
-- **Feedback:** "Putting things in a `docs/` directory assumes something that
-  may not be true."
+- **Feedback:** Assuming a `docs/` directory was an unfounded structural
+  assumption.
   **Change:** Don't invent directory structures or scaffolding. Propose the
   minimum; let Paul confirm structure before creating it.
 
@@ -29,7 +31,8 @@ forward. Revisit before similar work. Newest at top.
   [memory/agent-operating-model.md](memory/agent-operating-model.md). Lead with
   results, terse, no status theater, no re-teeing-up topics.
 
-- **Feedback:** Keep responses high-level when asked; "do not elaborate."
+- **Feedback:** Keep responses high-level when asked; don't elaborate beyond
+  the requested altitude.
   **Change:** Match requested altitude; don't pad with detail or options that
   weren't asked for.
 
@@ -39,9 +42,8 @@ forward. Revisit before similar work. Newest at top.
   **Change:** Added the "Quality bar" rule to `CLAUDE.md`; proactive
   improvement/refactor suggestions are now standing behavior.
 
-- **Feedback:** "You prompted me twice this last round" — trailing optional
-  questions (*"want me to apply it?"*, *"say the word"*) on reversible,
-  fail-safe work.
+- **Feedback:** Trailing optional questions (*"want me to apply it?"*, *"say
+  the word"*) on reversible, fail-safe work counted as unwanted prompting.
   **Change:** Sharpened the autonomy tiers: "flag" = past tense (done +
   surfaced + undo offered), never "ask"; stop-and-ask only for
   irreversible / blast-radius-escaping / external-paid; "adjacent to
@@ -49,9 +51,8 @@ forward. Revisit before similar work. Newest at top.
   optional-question turn-enders. Applied immediately by executing the
   settings.json refactor instead of re-asking.
 
-- **Feedback:** "Absolutely no writing to anything named local!!!" — I proposed
-  a git-ignored `settings.local.json`, violating the everything-in-source-
-  control principle.
+- **Feedback:** Proposing a git-ignored `settings.local.json` violated the
+  everything-in-source-control principle.
   **Change:** Never create/write any file named `*local*` (e.g.
   `settings.local.json`). Machine-specific values that must persist go in the
   **committed** file with an absolute path, consistent with the `/home/paul/…`
@@ -59,19 +60,25 @@ forward. Revisit before similar work. Newest at top.
   foundational principles, not just reversibility. Put `env.GH_CONFIG_DIR` in
   committed `.claude/settings.json`.
 
-- **Feedback:** Going off for minutes on a simple question slows us down — be
-  more responsive.
+- **Feedback:** Spending minutes on a simple question is too slow; be more
+  responsive.
   **Change:** Triage every request by complexity. Simple/factual → immediate
   terse answer, no tools, no deep deliberation. Reserve investigation and long
   reasoning for risky, ambiguous, or multi-step work. (`/fast` is a user-side
   speed lever on Opus 4.7.)
 
-- **Feedback:** "You keep prompting me!!!!" — the prompts were `git
-  add/commit/push` permission dialogs, fired 2–3×/turn by encode-and-commit
-  reflex on every piece of feedback.
+- **Feedback:** Recurring permission prompts were unwanted; root cause was
+  `git add/commit/push` permission dialogs fired 2–3×/turn by an
+  encode-and-commit reflex on every piece of feedback.
   **Change:** Allowlisted routine git (add/commit/push/rm/mv/restore/switch/
   checkout) in `.claude/settings.json` — safe because gargantis is
   blast-radius-isolated and git is reversible. Behaviorally: batch durable
   edits, commit at meaningful units (not per sentence), don't narrate the
   ritual. The earlier skill rule "don't allowlist mutating git" is overridden
   for this isolated project.
+
+- **Feedback:** Direct quotes of Paul in the learnings are unwanted,
+  particularly when the wording is frustrated or annoyed.
+  **Change:** Rewrote all entries as neutral paraphrases; added the
+  no-direct-quote rule to this file's header and to the operating-model
+  anti-patterns.
