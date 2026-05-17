@@ -47,6 +47,13 @@ here, the PAT likely expired — ask the user to regenerate it on the
 `claude-paul-reinholdtsen` account; do not fall back to default credentials.
 <!-- END GARGANTIS SHARED RULES -->
 
-# gargantis
+# gargantis (monorepo)
 
-_Repo-specific guidance. Add stack, build/test commands, and architecture notes here (below the shared block)._
+The single home for all Gargantis work going forward. **Gargantis is a
+protocol**: a pure peer-to-peer network of homogeneous browser nodes (some
+optionally run as always-on services for stability; no central server), compute
+in JavaScript + WebGL, built on Helia/IPFS. See [README.md](README.md) for the
+high-level goals. The other `gargantis-*` repos and the legacy wiki are
+historical reference and stay untouched.
+
+_Stack, build/test, and protocol detail: deliberately not elaborated yet._
