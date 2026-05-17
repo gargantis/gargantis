@@ -39,25 +39,43 @@ radius to gargantis (see CLAUDE.md "GitHub identity isolation").
 - Re-teeing-up topics (*"I'm ready for X"*) instead of doing X.
 - Creating/writing any file named `*local*` (e.g. `settings.local.json`) —
   git-ignored, violates everything-in-source-control. Machine-specific values
-  go in the committed file with absolute paths.
+  go in the committed file using **portable, nameless** forms — project
+  relative paths or `$CLAUDE_PROJECT_DIR`, **never the OS username** (the repo
+  is public); an absolute path only when no portable form exists, and flag any
+  residual name leak.
 - Over-investing in simple questions (deep deliberation, tool calls, long
   answers when a direct reply suffices). Triage effort to the request: default
   low; escalate only for risky / ambiguous / multi-step work.
 - Encode-and-commit ceremony on every micro-feedback. Batch durable edits;
   commit at meaningful units, not per sentence; never narrate the ritual.
   Routine git in gargantis (add/commit/push/rm/mv) is allowlisted and silent —
-  it must never generate a permission prompt.
+  it must never generate a permission prompt. **Invocation form matters:**
+  `Bash(git add:*)`-style rules only match a command that *begins* with
+  `git add`; inserting a global option (`git -C <path> add …`) defeats them.
+  Use either bare `git <subcommand>` from the repo cwd, or the exact
+  allowlisted `git -C /home/paul/git/gargantis/gargantis <subcommand>` form —
+  never `cd`, never a novel option prefix that no allowlist pattern covers.
 - Quoting the user verbatim, or referring to them by name, in
   learnings/memory (especially frustrated or annoyed wording). Always
   paraphrase neutrally and objectively; refer to "the user".
+- Compound or loop Bash — `for`/`while`, long `&&` chains, or
+  `cat`/`head`/`sed`/`echo` to read or mutate files. Brittle,
+  un-allowlistable, prompt-triggering. Use the dedicated
+  `Read`/`Glob`/`Grep`/`Edit`/`Write` tools, **one target per call, issued in
+  parallel**; one shell action per `Bash` call, never a `for` loop. Strictest
+  under `/loop` — long unattended runs amplify every avoidable prompt.
 
 **Diagnosis discipline:** when something recurs, find the root cause before
 fixing — enumerate every cause of the *class*, not the first symptom. Patching
 one channel while siblings remain is failure. Prompt sources are: Bash not in
-the allowlist, in-place mutations like `sed -i`, and the `Edit`/`Write` tools
-if unallowed. For gargantis all are config-allowed repo-scoped; prefer the
-`Edit`/`Write` tools over `sed -i`/Bash mutations (reversible + blast-radius
-bounded) and keep mutating ops per turn minimal.
+the allowlist, **compound/loop Bash that no allowlist pattern can match**,
+**an allowlisted command wrapped in an option prefix (`git -C …`) so the
+`begins-with` match fails**, in-place mutations like `sed -i`, and the
+`Edit`/`Write` tools if unallowed.
+For gargantis all simple forms are config-allowed repo-scoped; prefer the
+dedicated `Read`/`Glob`/`Grep`/`Edit`/`Write` tools over Bash for file
+read/mutation (reversible + blast-radius bounded + allowlistable) and keep
+mutating ops per turn minimal.
 
 **Post-prompt protocol:** if a permission dialog is shown to the user, end the
 turn with a clearly delimited line — `PROMPT CHECK: you were asked to approve

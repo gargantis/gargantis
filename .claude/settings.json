@@ -3,6 +3,7 @@
     "GH_CONFIG_DIR": "/home/paul/.config/gh-gargantis"
   },
   "permissions": {
+    "defaultMode": "acceptEdits",
     "allow": [
       "Bash(git fetch)",
       "Bash(git fetch:*)",
@@ -15,8 +16,38 @@
       "Bash(git restore:*)",
       "Bash(git switch:*)",
       "Bash(git checkout:*)",
-      "Edit(//home/paul/git/gargantis/gargantis/**)",
-      "Write(//home/paul/git/gargantis/gargantis/**)"
+      "Bash(git status)",
+      "Bash(git status:*)",
+      "Bash(git log)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git diff)",
+      "Bash(git diff:*)",
+      "Bash(git branch)",
+      "Bash(git branch:*)",
+      "Bash(git merge:*)",
+      "Bash(git cherry-pick:*)",
+      "Bash(git rebase:*)",
+      "Bash(git worktree:*)",
+      "Bash(git tag:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git rev-list:*)",
+      "Bash(git reflog:*)",
+      "Bash(git stash:*)",
+      "Bash(git remote)",
+      "Bash(git remote:*)",
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(find:*)",
+      "Bash(rg:*)",
+      "Bash(grep:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(wc:*)",
+      "Edit(**)",
+      "Edit(.claude/**)",
+      "Write(**)",
+      "Write(.claude/**)"
     ]
   }
 }

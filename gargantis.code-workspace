@@ -25,5 +25,16 @@
       "path": "../gargantis.wiki"
     }
   ],
-  "settings": {}
+  "settings": {
+    "[json]": {
+      "editor.tabSize": 2,
+      "editor.insertSpaces": true,
+      "editor.detectIndentation": false
+    },
+    "[jsonc]": {
+      "editor.tabSize": 2,
+      "editor.insertSpaces": true,
+      "editor.detectIndentation": false
+    }
+  }
 }

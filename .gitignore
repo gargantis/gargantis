@@ -1,0 +1,7 @@
+# Agent runtime state — transient, machine-local, never committed
+.claude/usage.json
+.claude/experiments-paused
+.claude/stop-loop
+
+# Experiment git worktrees (each on its own throwaway branch)
+.worktrees/

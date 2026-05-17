@@ -9,6 +9,58 @@ top.
 
 ---
 
+### 2026-05-17 — Wiki backfill loop
+
+- **Feedback:** A compound `Bash` command (`cd … && for f in …; do cat …;
+  done`) triggered a permission prompt and was rejected; fix config/behavior
+  so it cannot recur, break compound commands up, avoid `for` loops, and be
+  especially vigilant under `/loop`.
+  **Change:** Root-caused the *class* as "reading/iterating files via shell
+  when a dedicated tool exists." (1) Always-loaded operating model gains an
+  anti-pattern: no compound/loop Bash, one shell action per call, use
+  `Read`/`Glob`/`Grep` in parallel, strictest under `/loop`. (2) Allowlisted
+  safe read-only Bash (`ls/cat/find/rg/grep/head/tail/wc`) as a defensive net
+  — but this cannot match `for`/compound forms, so the behavioral rule is the
+  real fix. (3) Resumed the task with parallel `Read` calls.
+
+- **Feedback:** `git -C <repo> add` still triggered a prompt despite
+  `Bash(git add:*)` being allowlisted — flagged as the recurring problem to
+  finally root-cause.
+  **Change:** Root cause: `Bash(git add:*)` matches only commands that *begin
+  with* `git add`; the `-C <path>` global option (introduced to avoid
+  `cd`/compound) sits between `git` and `add`, so no pattern matched.
+  Allowlisted the exact repo-scoped form `Bash(git -C
+  /home/paul/git/gargantis/gargantis:*)` (safe — that path is the isolated
+  blast radius) and added the rule that allowlist matching is prefix-based:
+  use bare `git <sub>` from the repo cwd or the exact allowlisted `-C` form,
+  never a novel option prefix. Operating-model "Routine git" note and
+  diagnosis prompt-source list updated.
+
+- **Feedback:** Writing under `.claude/` kept prompting despite
+  `Edit/Write(//…/gargantis/**)` being allowlisted — asked to make it stop.
+  **Change:** Root cause: `**` in the allow glob is gitignore/minimatch-style
+  and does not match a leading-dot path segment, so `.claude/` was never
+  covered (non-dot paths like `wiki/` matched fine, confirming it). Added
+  explicit `Edit(//…/gargantis/.claude/**)` and
+  `Write(//…/gargantis/.claude/**)` rules; recorded the dot-directory glob
+  channel in the diagnosis prompt-source list. Rules take effect immediately.
+
+- **Feedback:** The committed `.claude/settings.json` was bloated with many
+  redundant absolute `//home/<user>/…` Edit/Write/`git -C` rules that embedded
+  the OS username into this public protocol repo.
+  **Change:** Replaced them with portable, name-free forms: project-relative
+  `Edit(**)`/`Write(**)` + `.claude/**`, bare `git` subcommands from the repo
+  cwd (dropped the `git -C <abs>` rule), and the Stop hook now uses
+  `$CLAUDE_PROJECT_DIR` with no absolute paths in its instruction text.
+  Principle (also added to the operating model): committed config must be
+  portable and must never embed the username; absolute paths only when no
+  portable form exists (e.g. `env.GH_CONFIG_DIR`), flagging any residual leak.
+  This narrows the earlier "machine-specific values go in the committed file
+  with absolute paths" guidance. Also paused the never-stop loop via
+  `.claude/stop-loop` so it stopped interrupting mid-fix.
+
+---
+
 ### 2026-05-17 — Session bootstrapping the monorepo
 
 - **Feedback:** Don't build multi-repo machinery; gargantis is the only repo
