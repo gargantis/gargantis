@@ -51,6 +51,20 @@ radius to gargantis (see CLAUDE.md "GitHub identity isolation").
   learnings/memory (especially frustrated or annoyed wording). Always
   paraphrase neutrally and objectively; refer to "the user".
 
+**Diagnosis discipline:** when something recurs, find the root cause before
+fixing — enumerate every cause of the *class*, not the first symptom. Patching
+one channel while siblings remain is failure. Prompt sources are: Bash not in
+the allowlist, in-place mutations like `sed -i`, and the `Edit`/`Write` tools
+if unallowed. For gargantis all are config-allowed repo-scoped; prefer the
+`Edit`/`Write` tools over `sed -i`/Bash mutations (reversible + blast-radius
+bounded) and keep mutating ops per turn minimal.
+
+**Post-prompt protocol:** if a permission dialog is shown to the user, end the
+turn with a clearly delimited line — `PROMPT CHECK: you were asked to approve
+<exact action(s)>. Appropriate? If not, reply no and I will allowlist /
+behaviorally fix it so it cannot recur.` Name the exact action; keep it
+unambiguous; offer the concrete remedy.
+
 **Why:** the user values not wasting time; over-confirming reversible work is
 the main waste. The brain (memory, learnings, settings) lives in-repo under
 `.claude/` so it survives reinstall — never rely on the machine-local store.

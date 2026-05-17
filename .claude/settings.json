@@ -14,7 +14,9 @@
       "Bash(git mv:*)",
       "Bash(git restore:*)",
       "Bash(git switch:*)",
-      "Bash(git checkout:*)"
+      "Bash(git checkout:*)",
+      "Edit(//home/paul/git/gargantis/gargantis/**)",
+      "Write(//home/paul/git/gargantis/gargantis/**)"
     ]
   }
 }

@@ -83,3 +83,12 @@ top.
   **Change:** Rewrote all entries as neutral paraphrases with no quotes and no
   name; refer to the requester only as "the user". Rule added to this header
   and the operating-model anti-patterns.
+
+- **Feedback:** Prompts recurred; diagnose the root cause before fixing, and
+  whenever a prompt occurs, ask whether it was appropriate and fix it if not
+  (clearly).
+  **Change:** Root-caused all three prompt channels (Bash-not-allowed,
+  `sed -i`, `Edit`/`Write` tools) instead of patching one. Repo-scoped
+  `Edit`/`Write` allowed in settings; prefer Edit tool over `sed -i`; minimize
+  mutations per turn. Added a diagnosis-first rule and a post-prompt
+  `PROMPT CHECK` protocol to the operating model.
