@@ -11,6 +11,20 @@ top.
 
 ### 2026-05-17 — Self-improvement: config over self-instruction
 
+- **Feedback:** The remaining hardcoded `/home/<user>/.config/gh-gargantis`
+  in `env.GH_CONFIG_DIR` still leaked the username; asked for a relative
+  path or `~`.
+  **Change:** Verified (Claude Code guide) that settings.json `env` values
+  are **not** expanded — `~`/`$HOME`/`${HOME}` would reach `gh` as a literal
+  and break the sandbox, so a relative/`~` form there is impossible. Removed
+  the `env` block; replaced with a committed `SessionStart` hook appending
+  `export GH_CONFIG_DIR=$HOME/.config/gh-gargantis` to `$CLAUDE_ENV_FILE`
+  (`$HOME` expands at source time → no username in source; `|| true` keeps it
+  fail-safe; the `~/.bashrc` guard still backs isolation). CLAUDE.md updated.
+  Supersedes the prior "`env.GH_CONFIG_DIR` is the one acceptable
+  absolute-path leak" — a portable form exists, so no username remains in
+  committed config.
+
 - **Feedback:** `git -C` prompted on essentially every turn all session;
   demand to actually *run* the post-prompt protocol and fix causes (not
   re-note them), to stop deleting branches without confirmation, and the

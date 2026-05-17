@@ -1,7 +1,4 @@
 {
-  "env": {
-    "GH_CONFIG_DIR": "/home/paul/.config/gh-gargantis"
-  },
   "permissions": {
     "defaultMode": "acceptEdits",
     "allow": [
@@ -49,6 +46,18 @@
       "Edit(.claude/**)",
       "Write(**)",
       "Write(.claude/**)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -n \"$CLAUDE_ENV_FILE\" ] && echo 'export GH_CONFIG_DIR=$HOME/.config/gh-gargantis' >> \"$CLAUDE_ENV_FILE\" || true"
+          }
+        ]
+      }
     ]
   }
 }
