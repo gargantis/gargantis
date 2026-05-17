@@ -62,7 +62,9 @@ on any machine: `.claude/memory/` (durable facts + index),
 **Feedback → Change** entry to `.claude/LEARNINGS.md`, and if it is a durable
 fact add/update a file in `.claude/memory/` and its index. Operate per the
 autonomy tiers in `.claude/memory/agent-operating-model.md`. Never rely on the
-machine-local memory store as the source of truth.
+machine-local memory store as the source of truth. `LEARNINGS.md` is the
+on-demand rationale archive — consult it before similar work; it is not
+auto-loaded (it grows unbounded; keep the always-loaded set lean).
 
 @.claude/memory/MEMORY.md
-@.claude/LEARNINGS.md
+@.claude/memory/agent-operating-model.md

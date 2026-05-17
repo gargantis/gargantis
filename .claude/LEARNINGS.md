@@ -92,3 +92,13 @@ top.
   `Edit`/`Write` allowed in settings; prefer Edit tool over `sed -i`; minimize
   mutations per turn. Added a diagnosis-first rule and a post-prompt
   `PROMPT CHECK` protocol to the operating model.
+
+- **Feedback:** Asked whether researching authoritative Claude Code mechanics
+  would help.
+  **Change:** Verified via the Claude Code guide. Corrected two wrong prior
+  claims (settings `env` *does* reach the Bash tool, vindicating prefix
+  removal; permission rules take effect immediately, no reload). Fixed the
+  import graph: `CLAUDE.md` now auto-loads `agent-operating-model.md` (the
+  behavioral contract) and no longer auto-loads the unbounded append-only
+  `LEARNINGS.md`, which becomes the on-demand archive — keeping the
+  always-loaded set lean per the <200-line guidance.
