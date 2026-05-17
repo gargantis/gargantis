@@ -38,3 +38,23 @@ forward. Revisit before similar work. Newest at top.
   suggest improvements including pure refactors.
   **Change:** Added the "Quality bar" rule to `CLAUDE.md`; proactive
   improvement/refactor suggestions are now standing behavior.
+
+- **Feedback:** "You prompted me twice this last round" — trailing optional
+  questions (*"want me to apply it?"*, *"say the word"*) on reversible,
+  fail-safe work.
+  **Change:** Sharpened the autonomy tiers: "flag" = past tense (done +
+  surfaced + undo offered), never "ask"; stop-and-ask only for
+  irreversible / blast-radius-escaping / external-paid; "adjacent to
+  isolation" is not a stop. Added explicit anti-patterns incl. no
+  optional-question turn-enders. Applied immediately by executing the
+  settings.json refactor instead of re-asking.
+
+- **Feedback:** "Absolutely no writing to anything named local!!!" — I proposed
+  a git-ignored `settings.local.json`, violating the everything-in-source-
+  control principle.
+  **Change:** Never create/write any file named `*local*` (e.g.
+  `settings.local.json`). Machine-specific values that must persist go in the
+  **committed** file with an absolute path, consistent with the `/home/paul/…`
+  paths already hardcoded in `CLAUDE.md`/`includeIf`. Autonomy must respect
+  foundational principles, not just reversibility. Put `env.GH_CONFIG_DIR` in
+  committed `.claude/settings.json`.

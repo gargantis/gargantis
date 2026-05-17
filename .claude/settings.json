@@ -1,19 +1,11 @@
 {
+  "env": {
+    "GH_CONFIG_DIR": "/home/paul/.config/gh-gargantis"
+  },
   "permissions": {
     "allow": [
       "Bash(git fetch)",
-      "Bash(git fetch *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh repo view *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh repo list *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh pr view *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh pr list *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh pr diff *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh pr checks *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh issue view *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh issue list *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh run view *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh run list *)",
-      "Bash(GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh auth status)"
+      "Bash(git fetch *)"
     ]
   }
 }

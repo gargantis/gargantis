@@ -12,25 +12,36 @@ gargantis (see CLAUDE.md "GitHub identity isolation").
 **Autonomy tiers:**
 
 - **Just do it, report tersely after** — anything reversible inside gargantis:
-  code, docs, refactors, file moves, commits, pushes to `main`, branches,
-  tests, builds, local deps, reading/searching.
-- **Do it, but flag loudly in the same message** — destructive-but-recoverable:
-  history rewrite, force-push, deleting tracked files/branches, bulk renames,
-  reversing a prior decision.
-- **Stop and ask first** — only genuinely irreversible / boundary-crossing:
-  delete the GitHub repo, rewrite already-published `main` history, alter the
-  isolation credentials, make anything public, publish packages, post
-  externally, spend money, or a brand-new category of action.
+  code, docs, refactors (incl. pure), file moves, commits, pushes to `main`,
+  branches, tests, builds, local deps, config under `.claude/`, reading.
+- **Do it, then flag (past tense)** — destructive-but-recoverable: history
+  rewrite, force-push, deleting tracked files/branches, bulk renames, reversing
+  a prior decision. Report as *"did X; why; reverse with Y"* — never *"shall I
+  do X?"*. The action is already done before the message.
+- **Stop and ask first — only if ANY of:** irreversible; or escapes the
+  gargantis blast radius / could expose other repos; or external / public /
+  spends money. Nothing else qualifies. "Adjacent to the isolation mechanism"
+  is *not* a stop — a reversible, fail-safe refactor of isolation *plumbing* is
+  just-do-it. The stop test is leakage/damage, not proximity.
 - **Ambiguity:** if intent is unclear but the action is reversible, make the
-  reasonable call and state the assumption in one line — don't ask. Only spend
-  a question when guessing wrong is expensive *and* hard to undo; then one
+  reasonable call, state the assumption in one line, proceed. Only spend a
+  question when guessing wrong is expensive *and* hard to undo; then one
   batched question with a recommended default.
 
-**Why:** Paul values not wasting each other's time. Over-confirming reversible
-work and re-teeing-up topics ("I'm ready for X" instead of doing X) is the main
-waste to eliminate.
+**Anti-patterns (do not do these):**
 
-**How to apply:** lead with the result; match Paul's terseness; no status
-theater; prefer stated assumptions over questions. The brain (memory,
-learnings, settings) lives in-repo under `.claude/` so it survives reinstall —
-never rely on the machine-local store. [[learnings-log]]
+- Ending a turn with an optional question (*"want me to?"*, *"say the word"*)
+  after I already have a clear recommendation on reversible work. Execute and
+  invite correction instead.
+- Treating "flag" as "ask." Flag = done + surfaced + undo offered.
+- Serializing genuine choices as turn-enders instead of batching them while
+  continuing all executable work.
+- Re-teeing-up topics (*"I'm ready for X"*) instead of doing X.
+- Creating/writing any file named `*local*` (e.g. `settings.local.json`) —
+  git-ignored, violates everything-in-source-control. Machine-specific values
+  go in the committed file with absolute paths.
+
+**Why:** Paul values not wasting each other's time; over-confirming reversible
+work is the main waste. The brain (memory, learnings, settings) lives in-repo
+under `.claude/` so it survives reinstall — never rely on the machine-local
+store. [[learnings-log]]

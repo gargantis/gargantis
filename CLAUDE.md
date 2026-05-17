@@ -24,9 +24,10 @@ cannot reach the user's other (personal / bitsy) repos.
 - Git transport: SSH alias `github.com-gargantis` (`~/.ssh/config`) → dedicated
   key `~/.ssh/id_gargantis`. Remote
   `git@github.com-gargantis:gargantis/gargantis.git`; `origin` only.
-- gh CLI: isolated config dir `~/.config/gh-gargantis`. Always run
-  `GH_CONFIG_DIR=$HOME/.config/gh-gargantis gh ...`; the default `~/.config/gh`
-  is intentionally logged into nothing.
+- gh CLI: isolated config dir `~/.config/gh-gargantis`, set via committed
+  `.claude/settings.json` (`env.GH_CONFIG_DIR`) plus the `~/.bashrc` guard —
+  no per-command prefix needed. The default `~/.config/gh` is intentionally
+  logged into nothing.
 - Commit identity: `git includeIf "gitdir:/home/paul/git/gargantis/"` sets the
   account's GitHub noreply email; outside the tree identity stays
   `paul@bitsy.services`.
@@ -39,6 +40,9 @@ gargantis, *physically incapable* of touching other repos.
 gargantis; never repoint `origin` to a shared credential. If gh auth fails, the
 PAT likely expired — ask the user to regenerate it on the
 `claude-paul-reinholdtsen` account; do not fall back to default credentials.
+Per-machine setup (recreate on each machine; the paths are committed here):
+`~/.ssh/id_gargantis` + the `github.com-gargantis` SSH alias, and `gh auth`
+into `~/.config/gh-gargantis`.
 
 ## Quality bar
 
