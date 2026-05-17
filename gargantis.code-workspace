@@ -1,0 +1,29 @@
+{
+  "folders": [
+    {
+      "name": "gargantis",
+      "path": "."
+    },
+    {
+      "name": "gargantis-alpha-server",
+      "path": "../gargantis-alpha-server"
+    },
+    {
+      "name": "gargantis-alpha-client",
+      "path": "../gargantis-alpha-client"
+    },
+    {
+      "name": "gargantis-alpha-page",
+      "path": "../gargantis-alpha-page"
+    },
+    {
+      "name": "gargantis-scout",
+      "path": "../gargantis-scout"
+    },
+    {
+      "name": "gargantis.wiki",
+      "path": "../gargantis.wiki"
+    }
+  ],
+  "settings": {}
+}
