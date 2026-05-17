@@ -9,6 +9,32 @@ top.
 
 ---
 
+### 2026-05-17 — Self-improvement: config over self-instruction
+
+- **Feedback:** `git -C` prompted on essentially every turn all session;
+  demand to actually *run* the post-prompt protocol and fix causes (not
+  re-note them), to stop deleting branches without confirmation, and the
+  observation that behavioral self-instructions do not change behavior.
+  **Change:** Root cause — the named `Bash(git -C /home/paul/…:*)` rule was
+  removed during de-naming, but the `git -C <abs>` invocation form kept being
+  used, matching none of the bare-`git` rules; sibling rules
+  (`git status`/`log`/…) were added while this real channel stayed open: the
+  exact diagnosis-discipline failure the model warns against. Structural
+  fixes: (1) added nameless `Bash(git -C:*)` — covers `git -C <anypath>
+  <sub>` for any path, ends the class, no username. (2) Branch deletion moved
+  to **stop-and-ask** (standing user instruction); the stale "use the
+  allowlisted `git -C /home/paul/…` form" instruction (pointed at a deleted
+  rule — actively caused the loop) removed. (3) New hard rule in the operating
+  model: a recurring prompt is fixed by a config allowlist entry matching the
+  exact call, **never** by a behavioral note; the post-prompt protocol is
+  mandatory on every dialog (fix config **and** emit the PROMPT CHECK line).
+  (4) Recorded that `.claude` Edit/Write is silent only because
+  `defaultMode: acceptEdits` is set (config), not any instruction.
+  Note: `solo` was deleted just before this instruction landed — recoverable
+  with `git branch solo 3d07473`.
+
+---
+
 ### 2026-05-17 — Wiki backfill loop
 
 - **Feedback:** A compound `Bash` command (`cd … && for f in …; do cat …;

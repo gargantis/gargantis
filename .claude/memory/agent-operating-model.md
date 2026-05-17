@@ -13,16 +13,20 @@ radius to gargantis (see CLAUDE.md "GitHub identity isolation").
 
 - **Just do it, report tersely after** — anything reversible inside gargantis:
   code, docs, refactors (incl. pure), file moves, commits, pushes to `main`,
-  branches, tests, builds, local deps, config under `.claude/`, reading.
+  creating branches, tests, builds, local deps, config under `.claude/`,
+  reading.
 - **Do it, then flag (past tense)** — destructive-but-recoverable: history
-  rewrite, force-push, deleting tracked files/branches, bulk renames, reversing
-  a prior decision. Report as *"did X; why; reverse with Y"* — never *"shall I
-  do X?"*. The action is already done before the message.
-- **Stop and ask first — only if ANY of:** irreversible; or escapes the
-  gargantis blast radius / could expose other repos; or external / public /
-  spends money. Nothing else qualifies. "Adjacent to the isolation mechanism"
-  is *not* a stop — a reversible, fail-safe refactor of isolation *plumbing* is
-  just-do-it. The stop test is leakage/damage, not proximity.
+  rewrite, force-push, deleting tracked files, bulk renames, reversing a prior
+  decision. Report as *"did X; why; reverse with Y"* — never *"shall I do
+  X?"*. The action is already done before the message. (Branch deletion is
+  **not** here — see stop-and-ask.)
+- **Stop and ask first — only if ANY of:** irreversible; escapes the gargantis
+  blast radius / could expose other repos; external / public / spends money;
+  **or deleting a git branch** (explicit standing user instruction — confirm
+  first, even though reflog-recoverable). Otherwise nothing else qualifies.
+  "Adjacent to the isolation mechanism" is *not* a stop — a reversible,
+  fail-safe refactor of isolation *plumbing* is just-do-it. The stop test is
+  leakage/damage, not proximity.
 - **Ambiguity:** if intent is unclear but the action is reversible, make the
   reasonable call, state the assumption in one line, proceed. Only spend a
   question when guessing wrong is expensive *and* hard to undo; then one
@@ -48,13 +52,12 @@ radius to gargantis (see CLAUDE.md "GitHub identity isolation").
   low; escalate only for risky / ambiguous / multi-step work.
 - Encode-and-commit ceremony on every micro-feedback. Batch durable edits;
   commit at meaningful units, not per sentence; never narrate the ritual.
-  Routine git in gargantis (add/commit/push/rm/mv) is allowlisted and silent —
-  it must never generate a permission prompt. **Invocation form matters:**
-  `Bash(git add:*)`-style rules only match a command that *begins* with
-  `git add`; inserting a global option (`git -C <path> add …`) defeats them.
-  Use either bare `git <subcommand>` from the repo cwd, or the exact
-  allowlisted `git -C /home/paul/git/gargantis/gargantis <subcommand>` form —
-  never `cd`, never a novel option prefix that no allowlist pattern covers.
+  Routine git in gargantis is allowlisted and silent — it must never generate
+  a permission prompt. **Invocation form matters:** `Bash(git add:*)`-style
+  rules match only a command that *begins* with `git add`; a global option
+  (`git -C <path> add …`) defeats them — so the nameless rule
+  `Bash(git -C:*)` is allowlisted to cover the `-C` form for *any* path. Never
+  use `cd`.
 - Quoting the user verbatim, or referring to them by name, in
   learnings/memory (especially frustrated or annoyed wording). Always
   paraphrase neutrally and objectively; refer to "the user".
@@ -72,18 +75,26 @@ the allowlist, **compound/loop Bash that no allowlist pattern can match**,
 **an allowlisted command wrapped in an option prefix (`git -C …`) so the
 `begins-with` match fails**, in-place mutations like `sed -i`, and the
 `Edit`/`Write` tools if unallowed.
-For gargantis all simple forms are config-allowed repo-scoped; prefer the
-dedicated `Read`/`Glob`/`Grep`/`Edit`/`Write` tools over Bash for file
-read/mutation (reversible + blast-radius bounded + allowlistable) and keep
-mutating ops per turn minimal.
 
-**Post-prompt protocol:** if a permission dialog is shown to the user, end the
-turn with a clearly delimited line — `PROMPT CHECK: you were asked to approve
-<exact action(s)>. Appropriate? If not, reply no and I will allowlist /
-behaviorally fix it so it cannot recur.` Name the exact action; keep it
-unambiguous; offer the concrete remedy.
+**A recurring prompt is fixed by CONFIG, never by a note to self.**
+Behavioral self-instructions in this file do **not** reliably change
+behavior. The only durable fix is an allowlist entry in
+`.claude/settings.json` that matches the *exact* invocation actually used (if
+unsure which form will be used, allowlist all of them, including the bare and
+`-C` forms). `.claude` Edit/Write is silent **solely** because
+`defaultMode: acceptEdits` is set — that is the structural reason, not any
+instruction; never claim a self-note will stop a prompt.
 
-**Why:** the user values not wasting time; over-confirming reversible work is
-the main waste. The brain (memory, learnings, settings) lives in-repo under
-`.claude/` so it survives reinstall — never rely on the machine-local store.
+**Post-prompt protocol (mandatory — every dialog, no exceptions):** the
+instant a permission dialog is shown, before continuing the task:
+1. Add or repair the `.claude/settings.json` allowlist entry matching that
+   exact call so it cannot recur (config, not a note).
+2. End the turn with: `PROMPT CHECK: you were asked to approve <exact
+   action>. Fixed by <exact config change> so it cannot recur.`
+Do **both**, every single time. Never defer, never just describe it.
+
+**Why:** the user values not wasting time; over-confirming reversible work and
+re-triggering the same prompt are the main wastes. The brain (memory,
+learnings, settings) lives in-repo under `.claude/` so it survives reinstall —
+never rely on the machine-local store.
 [[learnings-log]]

@@ -16,6 +16,7 @@
       "Bash(git restore:*)",
       "Bash(git switch:*)",
       "Bash(git checkout:*)",
+      "Bash(git -C:*)",
       "Bash(git status)",
       "Bash(git status:*)",
       "Bash(git log)",
