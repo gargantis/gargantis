@@ -5,6 +5,21 @@ metadata:
   type: feedback
 ---
 
+## IMPORTANT — read every turn (the load-bearing rules)
+
+1. **A recurring permission prompt is the worst failure** — it means the user
+   cannot leave work unattended. It is always a CONFIG bug: fix
+   `.claude/settings.json` with one broad pattern (e.g. `Bash(git:*)`), never
+   a note-to-self. Prefer a broad allow + narrow `ask`/`deny` over enumerating
+   commands.
+2. **For behavioral / meta / process problems, research the web first.**
+   Self-introspection here is unreliable; do not emit untrusted self-analysis
+   — ground fixes in external sources.
+3. **gargantis only — never couple it to other repos.**
+4. **Keep this file short. Prune before adding** — extra rules degrade
+   adherence to *all* rules (finite instruction budget). Everything below is
+   secondary to these four.
+
 The user wants Claude **highly autonomous with minimal prompting** on
 gargantis, and this is safe because the isolated GitHub identity bounds blast
 radius to gargantis (see CLAUDE.md "GitHub identity isolation").

@@ -2,38 +2,7 @@
   "permissions": {
     "defaultMode": "acceptEdits",
     "allow": [
-      "Bash(git fetch)",
-      "Bash(git fetch:*)",
-      "Bash(git add:*)",
-      "Bash(git commit:*)",
-      "Bash(git push)",
-      "Bash(git push:*)",
-      "Bash(git rm:*)",
-      "Bash(git mv:*)",
-      "Bash(git restore:*)",
-      "Bash(git switch:*)",
-      "Bash(git checkout:*)",
-      "Bash(git -C:*)",
-      "Bash(git status)",
-      "Bash(git status:*)",
-      "Bash(git log)",
-      "Bash(git log:*)",
-      "Bash(git show:*)",
-      "Bash(git diff)",
-      "Bash(git diff:*)",
-      "Bash(git branch)",
-      "Bash(git branch:*)",
-      "Bash(git merge:*)",
-      "Bash(git cherry-pick:*)",
-      "Bash(git rebase:*)",
-      "Bash(git worktree:*)",
-      "Bash(git tag:*)",
-      "Bash(git rev-parse:*)",
-      "Bash(git rev-list:*)",
-      "Bash(git reflog:*)",
-      "Bash(git stash:*)",
-      "Bash(git remote)",
-      "Bash(git remote:*)",
+      "Bash(git:*)",
       "Bash(ls:*)",
       "Bash(cat:*)",
       "Bash(find:*)",
@@ -46,6 +15,16 @@
       "Edit(.claude/**)",
       "Write(**)",
       "Write(.claude/**)"
+    ],
+    "ask": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git branch -d:*)",
+      "Bash(git branch -D:*)"
+    ],
+    "deny": [
+      "Bash(sudo:*)"
     ]
   },
   "hooks": {
