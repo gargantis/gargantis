@@ -32,3 +32,9 @@ forward. Revisit before similar work. Newest at top.
 - **Feedback:** Keep responses high-level when asked; "do not elaborate."
   **Change:** Match requested altitude; don't pad with detail or options that
   weren't asked for.
+
+- **Feedback:** All artifacts (code, docs, and Claude's own config) must tend
+  toward highest accuracy/readability with low technical debt; proactively
+  suggest improvements including pure refactors.
+  **Change:** Added the "Quality bar" rule to `CLAUDE.md`; proactive
+  improvement/refactor suggestions are now standing behavior.

@@ -40,6 +40,15 @@ gargantis; never repoint `origin` to a shared credential. If gh auth fails, the
 PAT likely expired — ask the user to regenerate it on the
 `claude-paul-reinholdtsen` account; do not fall back to default credentials.
 
+## Quality bar
+
+All gargantis artifacts — code, documentation, and Claude's own config
+(`CLAUDE.md`, `.claude/**`, scripts) — tend toward the **highest accuracy and
+readability** with **low technical debt**. Proactively surface improvements,
+including pure refactorings; for low-risk reversible ones, apply and report
+rather than ask (per the autonomy tiers). Prefer simplifying/deleting over
+adding.
+
 ## Self-improvement & in-repo memory
 
 The agent "brain" lives in this repo under `.claude/` so it survives reinstall
