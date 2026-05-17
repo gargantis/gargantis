@@ -58,3 +58,10 @@ forward. Revisit before similar work. Newest at top.
   paths already hardcoded in `CLAUDE.md`/`includeIf`. Autonomy must respect
   foundational principles, not just reversibility. Put `env.GH_CONFIG_DIR` in
   committed `.claude/settings.json`.
+
+- **Feedback:** Going off for minutes on a simple question slows us down — be
+  more responsive.
+  **Change:** Triage every request by complexity. Simple/factual → immediate
+  terse answer, no tools, no deep deliberation. Reserve investigation and long
+  reasoning for risky, ambiguous, or multi-step work. (`/fast` is a user-side
+  speed lever on Opus 4.7.)

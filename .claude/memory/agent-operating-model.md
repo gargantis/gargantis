@@ -40,6 +40,9 @@ gargantis (see CLAUDE.md "GitHub identity isolation").
 - Creating/writing any file named `*local*` (e.g. `settings.local.json`) —
   git-ignored, violates everything-in-source-control. Machine-specific values
   go in the committed file with absolute paths.
+- Over-investing in simple questions (deep deliberation, tool calls, long
+  answers when a direct reply suffices). Triage effort to the request: default
+  low; escalate only for risky / ambiguous / multi-step work.
 
 **Why:** Paul values not wasting each other's time; over-confirming reversible
 work is the main waste. The brain (memory, learnings, settings) lives in-repo
