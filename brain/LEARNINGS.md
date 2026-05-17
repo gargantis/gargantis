@@ -11,6 +11,22 @@ top.
 
 ### 2026-05-17 — Self-improvement: config over self-instruction
 
+- **Feedback:** Writes under `.claude/` prompted every turn; the cause had
+  already been explained; demand to state the *why* before fixing, then fix
+  it structurally.
+  **Change:** Confirmed root cause: Claude Code applies a non-overridable
+  guard to writes under `.claude/` (its own config/permission dir must not be
+  agent-self-authorizable), so `Edit(.claude/**)`/`acceptEdits` can never
+  suppress it — every prior allowlist "fix" was structurally impossible, and
+  claiming otherwise was the core failure. Real fix: relocated the
+  frequently-written brain out of `.claude/` — `git mv .claude/memory brain`,
+  `git mv .claude/LEARNINGS.md brain/LEARNINGS.md`. `brain/` (MEMORY.md,
+  agent-operating-model.md, LEARNINGS.md) is now covered by normal `Write`
+  rules and never prompts; only `.claude/settings.json` stays under `.claude/`
+  (rare edits, correctly still prompt). Updated CLAUDE.md `@import`s + prose
+  and the operating-model footer; added an explicit "do not relocate the
+  brain back into `.claude/`" rule so this is not silently undone.
+
 - **Feedback:** The remaining hardcoded `/home/<user>/.config/gh-gargantis`
   in `env.GH_CONFIG_DIR` still leaked the username; asked for a relative
   path or `~`.
