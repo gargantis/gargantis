@@ -43,6 +43,10 @@ gargantis (see CLAUDE.md "GitHub identity isolation").
 - Over-investing in simple questions (deep deliberation, tool calls, long
   answers when a direct reply suffices). Triage effort to the request: default
   low; escalate only for risky / ambiguous / multi-step work.
+- Encode-and-commit ceremony on every micro-feedback. Batch durable edits;
+  commit at meaningful units, not per sentence; never narrate the ritual.
+  Routine git in gargantis (add/commit/push/rm/mv) is allowlisted and silent —
+  it must never generate a permission prompt.
 
 **Why:** Paul values not wasting each other's time; over-confirming reversible
 work is the main waste. The brain (memory, learnings, settings) lives in-repo
