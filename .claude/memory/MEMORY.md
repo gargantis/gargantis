@@ -5,4 +5,4 @@ via `@import` from the repo `CLAUDE.md`, so it travels with the repo and is
 available on any machine after a clone. The machine-local Claude memory store is
 a disposable cache only — record durable facts here.
 
-- [agent-operating-model.md](agent-operating-model.md) — how Paul and Claude work together: autonomy tiers, terseness, in-repo brain
+- [agent-operating-model.md](agent-operating-model.md) — how the user and Claude work together: autonomy tiers, terseness, in-repo brain

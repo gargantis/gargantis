@@ -1,13 +1,13 @@
 ---
 name: agent-operating-model
-description: How Paul and Claude work together on gargantis — autonomy, terseness, in-repo brain
+description: How the user and Claude work together on gargantis — autonomy, terseness, in-repo brain
 metadata:
   type: feedback
 ---
 
-Paul wants Claude **highly autonomous with minimal prompting** on gargantis,
-and this is safe because the isolated GitHub identity bounds blast radius to
-gargantis (see CLAUDE.md "GitHub identity isolation").
+The user wants Claude **highly autonomous with minimal prompting** on
+gargantis, and this is safe because the isolated GitHub identity bounds blast
+radius to gargantis (see CLAUDE.md "GitHub identity isolation").
 
 **Autonomy tiers:**
 
@@ -47,10 +47,11 @@ gargantis (see CLAUDE.md "GitHub identity isolation").
   commit at meaningful units, not per sentence; never narrate the ritual.
   Routine git in gargantis (add/commit/push/rm/mv) is allowlisted and silent —
   it must never generate a permission prompt.
-- Quoting Paul verbatim in learnings/memory (especially frustrated or annoyed
-  wording). Always paraphrase neutrally and objectively.
+- Quoting the user verbatim, or referring to them by name, in
+  learnings/memory (especially frustrated or annoyed wording). Always
+  paraphrase neutrally and objectively; refer to "the user".
 
-**Why:** Paul values not wasting each other's time; over-confirming reversible
-work is the main waste. The brain (memory, learnings, settings) lives in-repo
-under `.claude/` so it survives reinstall — never rely on the machine-local
-store. [[learnings-log]]
+**Why:** the user values not wasting time; over-confirming reversible work is
+the main waste. The brain (memory, learnings, settings) lives in-repo under
+`.claude/` so it survives reinstall — never rely on the machine-local store.
+[[learnings-log]]

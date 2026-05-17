@@ -58,7 +58,7 @@ adding.
 The agent "brain" lives in this repo under `.claude/` so it survives reinstall
 on any machine: `.claude/memory/` (durable facts + index),
 `.claude/LEARNINGS.md` (feedback→change log), `.claude/settings.json`
-(permission allowlist). When Paul gives feedback or a correction: append a
+(permission allowlist). When the user gives feedback or a correction: append a
 **Feedback → Change** entry to `.claude/LEARNINGS.md`, and if it is a durable
 fact add/update a file in `.claude/memory/` and its index. Operate per the
 autonomy tiers in `.claude/memory/agent-operating-model.md`. Never rely on the

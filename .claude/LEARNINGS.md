@@ -1,24 +1,25 @@
 # Gargantis — learnings & self-improvement log
 
-Append-only feedback loop. When Paul corrects or redirects, record it here as
-**Feedback → Change** so the adjustment is durable, in git, and applied going
-forward. **Paraphrase feedback neutrally and objectively — never quote Paul
-directly, especially when the feedback is frustrated or annoyed.** Revisit
-before similar work. Newest at top.
+Append-only feedback loop. When the user corrects or redirects, record it here
+as **Feedback → Change** so the adjustment is durable, in git, and applied
+going forward. **Paraphrase feedback neutrally and objectively — never quote
+the user directly and never refer to them by name, especially when the
+feedback is frustrated or annoyed.** Revisit before similar work. Newest at
+top.
 
 ---
 
 ### 2026-05-17 — Session bootstrapping the monorepo
 
-- **Feedback:** Don't build multi-repo machinery; gargantis is the only repo we
-  work in, everything else gets subsumed as subdirs.
+- **Feedback:** Don't build multi-repo machinery; gargantis is the only repo
+  worked in, everything else gets subsumed as subdirs.
   **Change:** Default to single-repo solutions. No sync scripts / cross-repo
   config unless explicitly asked. Removed the shared-rules machinery.
 
 - **Feedback:** Assuming a `docs/` directory was an unfounded structural
   assumption.
   **Change:** Don't invent directory structures or scaffolding. Propose the
-  minimum; let Paul confirm structure before creating it.
+  minimum; confirm structure before creating it.
 
 - **Feedback:** All rules and memory must live in source control, not the
   machine-local store (must survive reinstall on another machine).
@@ -26,7 +27,7 @@ before similar work. Newest at top.
   loaded via `CLAUDE.md` `@import`. Machine-local store = disposable breadcrumb.
 
 - **Feedback:** Be very autonomous; stop prompting for things that don't need
-  it; don't waste each other's time.
+  it; don't waste time.
   **Change:** Adopted the autonomy tiers in
   [memory/agent-operating-model.md](memory/agent-operating-model.md). Lead with
   results, terse, no status theater, no re-teeing-up topics.
@@ -77,8 +78,8 @@ before similar work. Newest at top.
   ritual. The earlier skill rule "don't allowlist mutating git" is overridden
   for this isolated project.
 
-- **Feedback:** Direct quotes of Paul in the learnings are unwanted,
-  particularly when the wording is frustrated or annoyed.
-  **Change:** Rewrote all entries as neutral paraphrases; added the
-  no-direct-quote rule to this file's header and to the operating-model
-  anti-patterns.
+- **Feedback:** Direct quotes and name references are unwanted, particularly
+  when the wording is frustrated or annoyed.
+  **Change:** Rewrote all entries as neutral paraphrases with no quotes and no
+  name; refer to the requester only as "the user". Rule added to this header
+  and the operating-model anti-patterns.
