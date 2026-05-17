@@ -39,3 +39,17 @@ gargantis, *physically incapable* of touching other repos.
 gargantis; never repoint `origin` to a shared credential. If gh auth fails, the
 PAT likely expired — ask the user to regenerate it on the
 `claude-paul-reinholdtsen` account; do not fall back to default credentials.
+
+## Self-improvement & in-repo memory
+
+The agent "brain" lives in this repo under `.claude/` so it survives reinstall
+on any machine: `.claude/memory/` (durable facts + index),
+`.claude/LEARNINGS.md` (feedback→change log), `.claude/settings.json`
+(permission allowlist). When Paul gives feedback or a correction: append a
+**Feedback → Change** entry to `.claude/LEARNINGS.md`, and if it is a durable
+fact add/update a file in `.claude/memory/` and its index. Operate per the
+autonomy tiers in `.claude/memory/agent-operating-model.md`. Never rely on the
+machine-local memory store as the source of truth.
+
+@.claude/memory/MEMORY.md
+@.claude/LEARNINGS.md
