@@ -4,9 +4,13 @@ title: "Gargantis Architecture"
 
 Gargantis is a **protocol**, realised as a **pure peer-to-peer network of
 homogeneous [browser nodes](Node.md)**. There is no central server: every node
-runs essentially the same software, and a node that happens to stay online
-continuously simply provides a more stable base for others — it is not
-privileged by the architecture.
+runs essentially the same software and is **ephemeral** — any node may leave at
+any time, and the architecture assumes this. A node that happens to stay online
+continuously can improve availability and discovery for others, but it is not
+privileged and **must not be depended on** — the architecture must hold with
+none. Data is kept across the ephemeral swarm by redundancy (erasure coding)
+and continuous repair; durability is probabilistic, and some loss is accepted
+by design (see [Peer-to-Peer Network](Peer-to-Peer-Network.md)).
 
 ## High-level design
 

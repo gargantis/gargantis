@@ -5,9 +5,18 @@
 ## High-level goals
 
 - A **pure peer-to-peer** network of **browser-based nodes**. The node software
-  is homogeneous: some nodes may run as an always-on service to provide a more
-  stable base, but they run essentially the same software. There is no central
+  is homogeneous, and **every node is ephemeral** — any node may disappear at
+  any time, and the protocol assumes this as the normal case. Some nodes may
+  run as an always-on service and so improve availability and discovery at the
+  margin, but they run the same software and **the network must never depend on
+  them**: correctness and liveness must hold with none. There is no central
   server in the architecture.
+- **Data persistence is redundant and best-effort, not guaranteed.** Content
+  lives in ordinary (possibly long-lived) browser sessions, held across the
+  ephemeral swarm with redundancy via **erasure coding** and continuously
+  re-replicated as nodes churn. Durability is therefore probabilistic and
+  **some data will be lost** — an accepted property of an all-ephemeral
+  network, not a defect.
 - Computation in **JavaScript** and on the **GPU via WebGL**.
 - Built on **Helia** (IPFS in JavaScript) as a core building block.
 - This **monorepo is the single home for everything** going forward. The other

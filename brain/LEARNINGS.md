@@ -9,6 +9,42 @@ top.
 
 ---
 
+### 2026-05-18 — Core protocol fact: all-ephemeral, never depend on permanent nodes
+
+- **Feedback:** Pushback (with the note that prior discussion had reinforced
+  the error) against framing always-on / "permanent" nodes as a load-bearing
+  stability or storage base the network leans on. The correct model: **every
+  node is ephemeral and may disappear at any time**; permanent nodes may exist
+  but **the network must never depend on them**; data is stored in ordinary
+  browser sessions; **some data will be lost** (accepted by design); storage
+  providers that lose data simply **forfeit the fees** they would have been
+  owed had they proven storage (no slashing, no guarantee); the system
+  maintains data via **erasure coding** (+ continuous repair). Durability is
+  thus an emergent, *probabilistic* property of redundancy across an ephemeral
+  swarm — not a property delegated to a privileged always-on tier.
+  **Change:** The error was encoded as a *class* across the docs ("provides a
+  more stable base", "always-on for stability", "always-on nodes are the
+  storage providers"). Fixed the whole class, not the one open file:
+  CLAUDE.md protocol line; README.md high-level goals; `site/content/_index.md`
+  and `site/content/wiki/_index.md` blurbs; wiki backbone
+  `Peer-to-Peer-Network.md` (separated append-log *state convergence* from data
+  *persistence*; added an erasure-coding / accepted-loss "data availability
+  under churn" mechanism; reframed always-on peers as non-load-bearing),
+  `Node.md`, `Gargantis-Architecture.md`; and a substantial rewrite of the
+  aspirational `research/bitsy-ledger.md` (§1, §2 table, §4.2, §5, §7 retitled
+  and reframed, §8 +2 open questions, §9) replacing the privileged-storage-tier
+  model with erasure-coding-on-an-ephemeral-swarm + pay-on-proof + forfeited
+  fees + accepted loss, and explicitly flagging the honest tension between
+  "no permanent-node dependence" and aBFT finality wanting stable
+  proven-storage weight. Durable lesson for future protocol/doc work: Gargantis
+  is **ephemeral-by-default**; never describe it as depending on always-on
+  nodes, and never present durability as guaranteed — it is redundancy-based,
+  probabilistic, with bounded accepted loss priced as forgone fees. Recorded
+  here (not a new `brain/` file): the fact's canonical home is the protocol
+  docs just corrected, so a brain memo would duplicate, not add.
+
+---
+
 ### 2026-05-17 — Adapted sibling Claude-config patterns into gargantis
 
 - **Feedback:** Directed to review the Claude Code rules in the other `~/git`

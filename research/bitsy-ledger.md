@@ -10,8 +10,11 @@
 
 Gargantis already has the hard half of a decentralised system: a pure
 peer-to-peer network of homogeneous browser nodes with content addressing and
-transport on Helia / IPFS. The aspiration here is to add a **value and data-
-permanence layer** on top of that substrate that (a) is **not block-oriented**
+transport on Helia / IPFS. That substrate is **all-ephemeral** — every node may
+vanish at any time and the network depends on no node persisting; durability is
+not a node property but an emergent one (erasure coding + continuous repair).
+The aspiration here is to add a **value and data-permanence layer** on top of
+that substrate that (a) is **not block-oriented**
 — transactions are individual vertices in an [IOTA-style
 Tangle](#3-borrowing-the-tangle-honestly) (a DAG), at fine granularity, rather
 than batched into blocks; (b) keeps the **payload itself in IPFS**, with each
@@ -34,7 +37,7 @@ makes "the data lives in IPFS" actually true.
 | Ethereum-compatible execution | Fantom/Sonic (Lachesis), Hedera, Aleph Zero, Aptos Block-STM | DAG for dissemination + a consensus layer that derives a *total order*, then a (parallelised) EVM over that order | Expecting the EVM to run directly on a partial order |
 | Currency = cost of storage for a time | Filecoin storage market, Solana rent | Protocol *is* the dominant storage market; price discovery + burn/mint against **proven** physical storage | A hard fiat/oracle peg with no physical anchor |
 | Currency = cost of storage forever | Arweave endowment | Pay-once principal; perpetual payout funded by declining storage cost | Assuming Kryder's law continues without conservative over-collateralisation |
-| Browser-node reality | Light/full split everywhere | Always-on nodes are storage providers; browsers transact/verify | Pretending a browser tab is durable long-term storage |
+| All-ephemeral node reality | Filecoin / Storj erasure-coded storage + repair | Erasure coding + continuous repair across ephemeral nodes; storage is a paid, *proven* role any online node can take (incl. browser sessions); pay-on-proof so durability is probabilistic and incentive-aligned | A privileged always-on storage tier the network *depends on*; pretending any single node — browser **or** always-on — is durable; treating data loss as a bug rather than a priced, accepted outcome |
 
 ## 3. Borrowing the Tangle honestly
 
@@ -115,7 +118,16 @@ Key design commitments:
    holds the bytes). ([Filecoin storage market & PoSt][filecoin]) This unifies
    consensus weight, anti-Sybil, and useful work into one quantity. It is a
    research bet with a known, hard attack surface (outsourcing/generation
-   attacks — Filecoin spends enormous effort here); flagged as such.
+   attacks — Filecoin spends enormous effort here); flagged as such. The
+   storage role is open to *any* node for as long as it is online — including
+   ordinary browser sessions; there is **no privileged provider tier**.
+   Durability comes from erasure coding plus continuous repair across many such
+   ephemeral storers, never from any node being permanent; permanent nodes, if
+   present, only raise redundancy headroom, and the protocol must stay safe and
+   live with **zero** of them. **Honest tension, flagged:** a leaderless aBFT
+   order wants a reasonably stable quorum of proven-storage weight per round,
+   which pulls against "depend on no permanent node" — an open question (§8.8),
+   not a solved point.
 3. **"Feeless" is reinterpreted, not adopted.** A feeless granular DAG is a
    spam cannon. The clean resolution: the *only* fee to write a vertex is the
    true marginal cost of storing that vertex for its retention window —
@@ -130,15 +142,28 @@ provably available for one month** (GB·month). It is *not* a fiat-pegged
 stablecoin and needs no external price oracle, because the protocol itself is
 the dominant market for the thing Bitsy buys:
 
-- **Price discovery, Filecoin-style:** always-on providers quote ask prices to
-  store-and-prove; clients pay in Bitsy; the protocol observes a clearing
-  price. Bitsy's purchasing power tracks storage cost because storage is
-  literally and only what it buys. ([Filecoin storage market][filecoin])
+- **Price discovery, Filecoin-style:** storage-providing nodes (ephemeral; some
+  may be always-on, **none required**) quote ask prices to store-and-prove;
+  clients pay in Bitsy; the protocol observes a clearing price. Bitsy's
+  purchasing power tracks storage cost because storage is literally and only
+  what it buys. ([Filecoin storage market][filecoin])
 - **Burn/mint against proven physical state:** writing data **burns** Bitsy
   proportional to bytes × retention; providers **mint/earn** Bitsy only on
   *continued, proven* storage (PoSt). Issuance is therefore bounded by real
   physical storage delivered, not by a schedule. Supply and the storage base
   move together; the peg is *soft and structural*, not enforced.
+
+The economic consequence of the all-ephemeral substrate is deliberate and
+clean: a storer earns **only while it keeps proving** it holds its shards. A
+node that goes offline or loses a shard does not get slashed — it simply stops
+earning and **forfeits the fees it would have been owed** had it been able to
+prove storage; the protocol regenerates the lost redundancy from surviving
+shards. When churn outruns repair an object can still drop below its
+reconstruction threshold and be **lost outright**. That outcome is *accepted
+and bounded*, not prevented by architecture: its cost is borne locally as fees
+the would-be storers never earn, while the network as a whole continues. Paying
+for more redundancy or for permanence (§5.1) buys a lower loss probability — it
+never buys a guarantee.
 
 This is the elegant closure of the whole design: the currency exists to fund
 the persistence that the ledger's own payload depends on. The network's money
@@ -190,15 +215,34 @@ programmable storage deals — ([Filecoin FVM][filecoin])):
   to keep its scene data resolvable; when rent stops, the data is allowed to
   fall out of the durability set — *state rent, applied to a 3-D world.*
 
-## 7. Where this meets browser-node reality
+## 7. Where this meets all-ephemeral node reality
 
-Gargantis nodes are browser tabs. A tab is not durable storage. Therefore:
+Every Gargantis node is **ephemeral** — a browser session, possibly long-lived,
+never guaranteed; an always-on configuration is still just a session that
+*happens* not to have ended yet. No node, always-on or not, is durable storage.
+Durability is therefore **not a property of any node** but of **erasure coding
+across the ephemeral swarm plus continuous repair**:
 
-- **Always-on nodes are the storage providers** and the consensus/ordering
-  participants (their weight = proven storage, §4.2). Browser tabs are
-  **light/verifying/transacting** nodes: they submit vertices, verify
-  attestations and the EVM state they care about, and pay Bitsy — they do not
-  promise to store the world.
+- **The mechanism.** An object is split into *n* shards, any *k < n* of which
+  reconstruct it; shards are spread over many independent ephemeral nodes. As
+  nodes churn, the protocol regenerates shards from survivors to hold a target
+  redundancy. Any node — including an ordinary browser session — may take the
+  **paid, proven** storage role for as long as it stays online, earning only
+  while it keeps proving it still holds its shards (§4.2, §5). There is no
+  light/heavy bifurcation into a storage tier and a transacting tier: storing
+  is a role any online node opts into, orthogonal to also transacting,
+  verifying, or rendering.
+- **Permanent nodes are an optimisation, never a dependency.** If present they
+  raise redundancy headroom and lower repair bandwidth, but the durability and
+  consensus arguments must hold with **zero** permanent nodes. Anything that
+  *requires* a node to persist is a design bug, not a feature.
+- **Some data will be lost, by design.** If churn outruns repair, or paid
+  redundancy for an object lapses, it drops below *k* shards and is gone. This
+  is an accepted, bounded outcome — the cost is the fees its would-be storers
+  no longer earn, not a global failure. The permanence instrument (§5.1) is
+  exactly the mechanism that funds enough *sustained* repair to push that
+  probability arbitrarily low for data that paid for it — **never to zero**;
+  "forever" is a funded probabilistic target, said plainly.
 - **Speculative — flag:** Gargantis already does GPU compute via WebGL.
   Storage proofs and erasure coding are hash/encode-heavy and GPU-amenable;
   WebGL *might* let even light nodes cheaply *verify* (or providers *generate*)
@@ -230,6 +274,19 @@ These are the real forks in the road; none has an obvious answer.
    Bitsy storage market + proofs on Helia (useful *without* any ledger), then
    (ii) the Tangle+EVM on top? Layer (i) alone already makes "data lives in
    IPFS" true and may be the honest first milestone.
+8. **Ephemeral substrate vs. consensus finality:** leaderless aBFT wants a
+   reasonably stable quorum of proven-storage weight per round, but the
+   substrate is all-ephemeral and *must not depend on permanent nodes*. Is a
+   churn-tolerant committee (re-sampled every epoch from whoever currently
+   proves storage) enough for sub-second finality, or does practical finality
+   secretly require a de-facto-stable set — i.e. is "no permanent dependence"
+   actually compatible with the §4 ordering layer? This is the load-bearing
+   open question of the whole design.
+9. **Erasure-coding parameters as an existential knob:** the (*n*, *k*),
+   shard-placement, and repair-trigger policy *are* the durability guarantee —
+   too lazy and churn silently destroys data, too aggressive and repair
+   bandwidth dominates the economy. Like §8.5 (Aeon solvency) this is a
+   parameter the protocol must defend a concrete value for, not a tuning knob.
 
 ## 9. Honest verdict
 
@@ -238,8 +295,11 @@ Each piece exists in production *separately*: leaderless-DAG + EVM
 (Filecoin), pay-once permanence (Arweave), content addressing (IPFS). **No one
 has combined all of them**, and the hardest unsolved part is exactly the
 combination the requirement asks for: EVM global state over a granular
-leaderless DAG *with* storage-backed Sybil resistance. IOTA's retreat from the
-pure Tangle is the cautionary precedent. The most defensible path is the
+leaderless DAG *with* storage-backed Sybil resistance — all on an
+**all-ephemeral substrate that may depend on no permanent node** (§8.8), the
+defining and most demanding constraint, since it forbids the stable-validator
+shortcut every production system above quietly relies on. IOTA's retreat from
+the pure Tangle is the cautionary precedent. The most defensible path is the
 layered synthesis in §4 plus the §8.7 sequencing — ship the storage economy
 first (it stands alone and makes the IPFS-permanence claim real), then the
 ordered EVM ledger on top. The vision is coherent and, uniquely, *closed*: a
