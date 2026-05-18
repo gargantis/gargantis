@@ -273,3 +273,17 @@ top.
   behavioral contract) and no longer auto-loads the unbounded append-only
   `LEARNINGS.md`, which becomes the on-demand archive — keeping the
   always-loaded set lean per the <200-line guidance.
+
+- **Feedback:** CLAUDE.md carried content used rarely, contradicting its own
+  "keep it short / finite instruction budget" rule.
+  **Change:** Root-caused two defects, both paid every turn: (1) a
+  per-machine setup recipe (SSH alias/key, gh config-dir hook mechanics,
+  `includeIf`) consulted only on fresh-machine setup or auth debugging;
+  (2) duplication across the three auto-loaded files — the "memory store is a
+  disposable cache" line and the full "why brain/ not under .claude/"
+  rationale each appeared 2–3×. Distilled CLAUDE.md to invariants + pointers
+  (85→47 lines); moved the recipe to non-auto-loaded
+  `brain/github-isolation.md`; the .claude-guard rationale now lives only in
+  agent-operating-model.md, referenced not repeated. Incidentally fixed a
+  residual OS-username leak: `includeIf gitdir` rewritten from the absolute
+  `/home/paul/...` to git's portable `~/git/gargantis/` form.
