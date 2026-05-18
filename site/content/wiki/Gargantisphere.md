@@ -1,4 +1,6 @@
-# Gargantisphere
+---
+title: "Gargantisphere"
+---
 
 The **Gargantisphere** is the universe of all Gargantis [realms](Realm.md) and
 the [portals](Portal.md) that connect them — the whole interconnected space the

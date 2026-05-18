@@ -1,8 +1,13 @@
-# Gargantis Wiki
+---
+title: "Gargantis Wiki"
+type: docs
+cascade:
+  type: docs
+---
 
-This directory is the **in-repo wiki source**: plain Markdown, version-controlled
-with the protocol, buildable into the Hugo static site (deployed on Cloudflare
-Workers and IPFS) later. It supersedes the legacy `gargantis.wiki` repo, whose
+This is the **Gargantis wiki**: plain Markdown, version-controlled with the
+protocol and built into this Hugo static site (deployed on Cloudflare Workers
+and publishable to IPFS). It supersedes the legacy `gargantis.wiki` repo, whose
 content described an earlier, now-abandoned vision (a company building a
 server-hosted "VR Web"). Entries here are **reframed to the current protocol
 vision** — they are not verbatim copies.

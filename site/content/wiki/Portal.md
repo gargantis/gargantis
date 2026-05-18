@@ -1,4 +1,6 @@
-# Portal
+---
+title: "Portal"
+---
 
 A **portal** connects one [realm](Realm.md) to another. Portals are what make
 the [Gargantisphere](Gargantisphere.md) a single navigable space rather than a

@@ -1,4 +1,6 @@
-# Gargantis Scout
+---
+title: "Gargantis Scout"
+---
 
 **Gargantis Scout** is the browser-based explorer for the
 [Gargantisphere](Gargantisphere.md): the JavaScript application that lets a

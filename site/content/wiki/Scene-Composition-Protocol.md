@@ -1,4 +1,6 @@
-# Scene Composition Protocol
+---
+title: "Scene Composition Protocol"
+---
 
 The **Scene Composition Protocol (SCP)** specifies how a 3D scene is transferred
 between [nodes](Node.md) over the [peer-to-peer network](Peer-to-Peer-Network.md)

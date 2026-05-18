@@ -1,0 +1,22 @@
+{{- /*
+  Wiki-link render hook. Keeps the GitHub-wiki style `[Text](Page.md)` valid in
+  Hugo too: resolves a relative `*.md` target to the built page. Targets that do
+  not (yet) exist — the deferred stub pages — degrade to muted text instead of a
+  broken link or a build error, so the wiki can link ahead of itself.
+  Non-`.md` and remote links behave exactly as the Hextra default hook.
+*/ -}}
+{{- $d := .Destination -}}
+{{- $isRemote := or (hasPrefix $d "http://") (hasPrefix $d "https://") (hasPrefix $d "//") -}}
+{{- $parts := split $d "#" -}}
+{{- $path := index $parts 0 -}}
+{{- $frag := cond (gt (len $parts) 1) (printf "#%s" (index $parts 1)) "" -}}
+{{- if and (not $isRemote) (hasSuffix $path ".md") -}}
+  {{- $ref := lower (strings.TrimSuffix ".md" $path) -}}
+  {{- with $.Page.GetPage $ref -}}
+    <a href="{{ .RelPermalink }}{{ $frag | safeURL }}">{{ $.Text | safeHTML }}</a>
+  {{- else -}}
+    <span class="hx-text-gray-400 dark:hx-text-gray-600" title="Page not yet written">{{ $.Text | safeHTML }}</span>
+  {{- end -}}
+{{- else -}}
+  <a href="{{ $d | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ if $isRemote }} target="_blank" rel="noopener"{{ end }}>{{ .Text | safeHTML }}</a>
+{{- end -}}

@@ -1,4 +1,6 @@
-# Realm
+---
+title: "Realm"
+---
 
 A **realm** is a region of the [Gargantisphere](Gargantisphere.md) served by a
 single [game loop](Game-Loop.md). It is the unit of world simulation and

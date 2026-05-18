@@ -1,4 +1,6 @@
-# Peer-to-Peer Network
+---
+title: "Peer-to-Peer Network"
+---
 
 Gargantis is a **pure peer-to-peer network**: there is no central server and no
 privileged tier. Participants are homogeneous [nodes](Node.md) running

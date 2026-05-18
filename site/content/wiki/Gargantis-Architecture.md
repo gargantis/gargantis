@@ -1,4 +1,6 @@
-# Gargantis Architecture
+---
+title: "Gargantis Architecture"
+---
 
 Gargantis is a **protocol**, realised as a **pure peer-to-peer network of
 homogeneous [browser nodes](Node.md)**. There is no central server: every node

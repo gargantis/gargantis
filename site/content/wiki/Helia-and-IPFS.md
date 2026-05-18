@@ -1,4 +1,6 @@
-# Helia and IPFS
+---
+title: "Helia and IPFS"
+---
 
 **Helia** is the modern JavaScript implementation of **IPFS** (the InterPlanetary
 File System). It is a core building block of Gargantis: it provides

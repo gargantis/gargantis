@@ -1,4 +1,6 @@
-# Node
+---
+title: "Node"
+---
 
 A **node** is a single participant in the Gargantis
 [peer-to-peer network](Peer-to-Peer-Network.md). Nodes are **homogeneous**:

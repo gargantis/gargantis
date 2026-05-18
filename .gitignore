@@ -5,3 +5,8 @@
 
 # Experiment git worktrees (each on its own throwaway branch)
 .worktrees/
+
+# Hugo build artifacts (site/ docs project) — generated, never committed
+site/public/
+site/resources/_gen/
+site/.hugo_build.lock
