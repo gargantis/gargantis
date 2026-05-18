@@ -9,6 +9,48 @@ top.
 
 ---
 
+### 2026-05-17 — Adapted sibling Claude-config patterns into gargantis
+
+- **Feedback:** Directed to review the Claude Code rules in the other `~/git`
+  repos and adapt/use what fits here.
+  **Change:** Surveyed every `CLAUDE.md` + `.claude/` across the uniteum,
+  bitsy-services/wiki, gyrealm, nytime5, tinarex and chat-gpt repos. Finding:
+  gargantis's autonomy/self-improvement contract is already strictly more
+  advanced than any sibling — the common sibling rules (3+3 irreversible
+  checklist, no-compound-Bash, source-control-only memory, update-docs-on-
+  correction, the Gen0→1→2 friction GC) are already covered here, often
+  better, so importing them would violate "prune before adding". Exactly one
+  sibling pattern was a genuine high-value gap: gyrealm's `PermissionRequest`
+  hook that mechanically logs every permission dialog. Gargantis's #1 rule
+  treats a recurring prompt as the worst failure yet its Post-prompt protocol
+  relied on *recall* — the unreliable behavioral-note failure mode the model
+  itself warns against. Adopted it as config: a `PermissionRequest` hook
+  appends each dialog to `brain/prompt-log.md` (in source control, portable
+  `$CLAUDE_PROJECT_DIR`, no username; `|| true` fail-safe), and the Post-prompt
+  protocol now drains that log instead of memory. Caveat for future edits: the
+  hook command is a `jq … >> … || true` pipeline — the no-compound-Bash rule
+  is about *Bash-tool* calls needing allowlist matching; hook command strings
+  are not permission-gated, so do **not** "de-compound" it (that breaks it).
+  Provenance: this is research/adaptation of a sibling convention, not
+  cross-repo coupling — same basis as the hugo-book entry below; no dependency
+  or reference is created. Reverse: drop the `hooks.PermissionRequest` block
+  and `brain/prompt-log.md`.
+- **Incidental defects fixed during the review:** (1) The always-loaded
+  operating model asserted `.claude/` Edit/Write "is silent **solely**
+  because `defaultMode: acceptEdits` is set" — the exact opposite of the
+  established finding (the `.claude/` write guard is non-overridable; that is
+  *why* `brain/` was relocated out of `.claude/`) and of CLAUDE.md. Corrected
+  the statement; demonstrated live this task (the `settings.json` edit
+  prompted, the `brain/` writes did not). (2) Removed the now-inert
+  `Edit(.claude/**)`/`Write(.claude/**)` allow entries — provably dead under
+  that non-overridable guard; pure config-debt cleanup, reversible via git.
+  (3) Folded in gyrealm's non-obvious root-cause: if Edit/Write prompts fire
+  despite `acceptEdits`, the cause is session-mode drift (a Shift+Tab toggle),
+  for which the `Edit(**)`/`Write(**)` allow rules are the safety net — added
+  a guard so they are not later deleted as "redundant".
+
+---
+
 ### 2026-05-17 — Tooling choice: match the existing stack, not novelty
 
 - **Feedback:** A recommended docs theme (Hextra) introduced unfamiliar,

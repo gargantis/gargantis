@@ -12,9 +12,7 @@
       "Bash(tail:*)",
       "Bash(wc:*)",
       "Edit(**)",
-      "Edit(.claude/**)",
-      "Write(**)",
-      "Write(.claude/**)"
+      "Write(**)"
     ],
     "ask": [
       "Bash(git push --force:*)",
@@ -34,6 +32,17 @@
           {
             "type": "command",
             "command": "[ -n \"$CLAUDE_ENV_FILE\" ] && echo 'export GH_CONFIG_DIR=$HOME/.config/gh-gargantis' >> \"$CLAUDE_ENV_FILE\" || true"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '\"- \\(now|strftime(\"%Y-%m-%d\")) | \\(.tool_name)(\\(.tool_input.command // .tool_input.file_path // \"?\")) | fix: | pending\"' >> \"$CLAUDE_PROJECT_DIR/brain/prompt-log.md\" || true"
           }
         ]
       }

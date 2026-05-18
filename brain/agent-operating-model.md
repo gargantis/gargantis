@@ -91,19 +91,24 @@ the allowlist, **compound/loop Bash that no allowlist pattern can match**,
 `begins-with` match fails**, in-place mutations like `sed -i`, and the
 `Edit`/`Write` tools if unallowed.
 
-**A recurring prompt is fixed by CONFIG, never by a note to self.**
-Behavioral self-instructions in this file do **not** reliably change
-behavior. The only durable fix is an allowlist entry in
-`.claude/settings.json` that matches the *exact* invocation actually used (if
-unsure which form will be used, allowlist all of them, including the bare and
-`-C` forms). `.claude` Edit/Write is silent **solely** because
-`defaultMode: acceptEdits` is set — that is the structural reason, not any
-instruction; never claim a self-note will stop a prompt.
+**A recurring prompt is fixed by CONFIG, never by a note to self.** The only
+durable fix is an allowlist entry in `.claude/settings.json` matching the
+*exact* invocation used (if unsure which form, allowlist all — bare and `-C`).
+Non-dot paths are silent via `defaultMode: acceptEdits` **plus** the
+`Edit(**)`/`Write(**)` allow rules — keep both: the rules are the safety net
+when the session mode drifts off acceptEdits (a Shift+Tab toggle), so never
+delete them as "redundant". `.claude/` is the deliberate exception — a
+non-overridable guard *always* prompts there (the reason `brain/` lives
+outside it), so a `.claude/settings.json` edit prompting is correct, not a
+bug: never allowlist it away or claim acceptEdits/a self-note stops it.
 
 **Post-prompt protocol (mandatory — every dialog, no exceptions):** the
-instant a permission dialog is shown, before continuing the task:
-1. Add or repair the `.claude/settings.json` allowlist entry matching that
-   exact call so it cannot recur (config, not a note).
+`PermissionRequest` hook auto-appends every dialog to `brain/prompt-log.md` —
+that log, not memory, is the queue. The instant a dialog shows, or when
+draining the log (esp. before/after a `/loop` run), before continuing:
+1. Add/repair the `.claude/settings.json` allowlist entry matching that exact
+   call so it cannot recur (config, not a note); mark the log line resolved.
+   Skip only the `.claude/`-guard prompt above — it is correct.
 2. End the turn with: `PROMPT CHECK: you were asked to approve <exact
    action>. Fixed by <exact config change> so it cannot recur.`
 Do **both**, every single time. Never defer, never just describe it.
