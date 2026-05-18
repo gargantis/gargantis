@@ -8,5 +8,5 @@
 
 # Hugo build artifacts (site/ docs project) — generated, never committed
 site/public/
-site/resources/_gen/
+site/resources/
 site/.hugo_build.lock

@@ -15,7 +15,7 @@
   {{- with $.Page.GetPage $ref -}}
     <a href="{{ .RelPermalink }}{{ $frag | safeURL }}">{{ $.Text | safeHTML }}</a>
   {{- else -}}
-    <span class="hx-text-gray-400 dark:hx-text-gray-600" title="Page not yet written">{{ $.Text | safeHTML }}</span>
+    <span class="wiki-stub" title="Page not yet written" style="opacity:0.55">{{ $.Text | safeHTML }}</span>
   {{- end -}}
 {{- else -}}
   <a href="{{ $d | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ if $isRemote }} target="_blank" rel="noopener"{{ end }}>{{ .Text | safeHTML }}</a>

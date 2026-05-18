@@ -1,0 +1,19 @@
+# Gargantis documentation site. Same setup as the other repos' Hugo sites
+# (bitsy-services/wiki, uniteum/docs, gyrealm, tinarex): the hugo-book theme,
+# vendored as a git submodule under themes/hugo-book, content in a BookSection
+# folder. Build: `hugo -s site`. Output (git-ignored): site/public/.
+
+baseURL = 'https://gargantis.example/' # TODO: set the real production domain
+languageCode = 'en-us'
+title = 'Gargantis'
+theme = 'hugo-book'
+
+[params]
+  BookToC = true
+  BookSection = 'wiki'
+  BookSearch = true
+
+[markup]
+  [markup.goldmark]
+    [markup.goldmark.renderer]
+      unsafe = true
