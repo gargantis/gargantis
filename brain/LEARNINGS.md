@@ -9,6 +9,27 @@ top.
 
 ---
 
+### 2026-05-17 — Tooling choice: match the existing stack, not novelty
+
+- **Feedback:** A recommended docs theme (Hextra) introduced unfamiliar,
+  theme-specific concepts (a `type: docs` cascade, home-vs-docs section split,
+  RSS/taxonomy templates broken on the installed Hugo) that created cognitive
+  load; the redirect was to look at the neighboring repos under `~/git` and
+  use the same setup.
+  **Change:** Before recommending tooling or structure, check the user's
+  sibling repos for the already-established convention and default to it; a
+  tool whose conventions add cognitive load is a defect, not a feature, even
+  if it is more capable. Here, 4 of 5 neighboring Hugo sites use the
+  hugo-book theme via git submodule with TOML config and a `BookSection`
+  folder; `bitsy-services/wiki` (same owner, also a wiki) is the exact
+  template. Swapped gargantis to mirror it. Reading sibling repos for a
+  convention is research, not cross-repo coupling — it does not conflict with
+  the "gargantis only" rule (no dependency or reference is created). Recorded
+  here rather than in the auto-loaded set to keep that set lean; revisit
+  before similar tooling/structure decisions.
+
+---
+
 ### 2026-05-17 — Self-improvement: config over self-instruction
 
 - **Feedback:** Writes under `.claude/` prompted every turn; the cause had
