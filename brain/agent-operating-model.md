@@ -44,8 +44,11 @@ radius to gargantis (see CLAUDE.md "GitHub identity isolation").
   leakage/damage, not proximity.
 - **Ambiguity:** if intent is unclear but the action is reversible, make the
   reasonable call, state the assumption in one line, proceed. Only spend a
-  question when guessing wrong is expensive *and* hard to undo; then one
-  batched question with a recommended default.
+  question when guessing wrong is expensive *and* hard to undo — **or when the
+  request's premise contradicts what the repo documents** (e.g. "extend X"
+  where X is recorded as superseded/abandoned): reversibility is not the test
+  there, since executing literally still yields a diverging second source of
+  truth. Then one batched question with a recommended default.
 
 **Anti-patterns (do not do these):**
 

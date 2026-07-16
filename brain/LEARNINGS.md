@@ -9,6 +9,52 @@ top.
 
 ---
 
+### 2026-07-16 — Ask when the request's premise contradicts the repo
+
+- **Feedback:** A request to lowercase, then enrich, the pages of the legacy
+  `gargantis.wiki` was interrupted with a batched question, because the repo's
+  own docs recorded that wiki as superseded and abandoned. The question (which
+  wiki; which naming convention) was answered, the redirected work endorsed,
+  and after later confusion about where the artifacts had landed, the decision
+  to ask was confirmed as the right call.
+  **Change:** The autonomy tiers gated a question on "expensive *and* hard to
+  undo" — by that rule this question was disallowed, since every edit was
+  git-revertable. Reversibility was the wrong second test: executing the
+  request literally would have produced ~27 pages deepening an abandoned
+  client/server vision **and** forked `Realm`/`Gargantisphere`/`SCP`/
+  `Architecture` into two contradictory versions — the diverging-source-of-
+  truth debt the quality bar forbids, which a revert does not prevent, only
+  undoes after the fact. Added a second ask-trigger to the Ambiguity tier: the
+  request's premise contradicting what the repo documents. General form —
+  **before large generative work, verify the request's premise against the
+  repo, not just its intent**; if the repo contradicts it, surface that with a
+  recommendation rather than executing literally or silently substituting a
+  target the user did not name.
+- **Root cause of the confusion (fixed):** nothing in the repo said which wiki
+  was live — the supersession was recorded only inside
+  `site/content/wiki/_index.md`, i.e. visible only to someone already reading
+  the right wiki, while README still claimed the legacy wiki was "left
+  untouched". README now names `site/content/wiki/` as the live one in both
+  Scope and the layout table. Durable lesson: when two artifacts overlap and
+  one is dead, the pointer belongs where someone *lost* would look (README),
+  not inside the winner.
+- **Incidental defects:** (1) `.claude/settings.json` and `brain/prompt-log.md`
+  fixes were swept into a commit about wiki content — unrelated config changes
+  belong in their own commit, especially when the mixed commit gets pushed.
+  (2) The `PermissionRequest` hook's `matcher: ""` logged `AskUserQuestion`, a
+  deliberate question rather than a permission gap an allowlist can fix; the
+  hook now filters it so the log stays a queue of real config gaps.
+  (3) Reported the legacy branch as unpushed when `origin/claude-wiki-1`
+  existed — state was asserted from memory of not having run `push` instead of
+  read from the repo. Report git state by reading it.
+- **Practice that paid off:** every external URL was fetched before citing —
+  4 of ~85 were dead, including the LinkedIn "The Log" essay the legacy wiki
+  had cited for years (now 404, cited via the Internet Archive) and two
+  Wikipedia articles that do not exist and would have been invented from
+  memory. Cite-then-verify is not optional for reference links.
+
+---
+
 ### 2026-05-18 — Core protocol fact: all-ephemeral, never depend on permanent nodes
 
 - **Feedback:** Pushback (with the note that prior discussion had reinforced

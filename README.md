@@ -33,9 +33,15 @@ _This is intentionally high-level; detail is deferred._
 This monorepo is the **single home for the entire Gargantis protocol** going
 forward: its implementation, its documentation, and the agent configuration
 used to develop it. The legacy `gargantis-*` repositories and the old
-`gargantis.wiki` are historical reference only and are left untouched; their
-durable ideas are folded in here over time. Nothing in this project couples to
-any other repository.
+`gargantis.wiki` are historical reference; their durable ideas are folded in
+here over time. Nothing in this project couples to any other repository.
+
+**The wiki lives at `site/content/wiki/`** — that is the live one, and the only
+one to edit. It supersedes the legacy `gargantis.wiki` repo, whose content
+describes the earlier, abandoned vision (a company building a server-hosted "VR
+Web") and now contradicts the protocol outright: servers multicasting to
+clients, an S3/CloudFront origin, a subscription revenue model. Read
+`gargantis.wiki` only as an archive of where the ideas came from.
 
 ## Repository layout
 
@@ -45,7 +51,7 @@ any other repository.
 | `CLAUDE.md` | Agent operating rules; auto-loaded by Claude Code (imports `brain/`). |
 | `brain/` | Agent durable memory, in source control so it survives reinstall: `MEMORY.md` (index), `agent-operating-model.md` (autonomy/behavior contract), `LEARNINGS.md` (feedback→change log). |
 | `.claude/` | Claude Code harness config — the permission allowlist and the SessionStart hook enforcing GitHub-identity isolation. |
-| `site/` | Documentation site — Hugo with the **hugo-book** theme (git submodule under `site/themes/`, TOML config), the same setup as the other repos' Hugo sites (`bitsy-services/wiki`, `uniteum/docs`, …). Wiki Markdown is GitHub-renderable plain Markdown in `site/content/wiki/`; a Goldmark render hook keeps `[Page](Page.md)` links valid on both GitHub and Hugo. Build with `hugo -s site`; output `site/public/` (git-ignored) deploys to Cloudflare Workers and is publishable to IPFS. |
+| `site/` | Documentation site — Hugo with the **hugo-book** theme (git submodule under `site/themes/`, TOML config), the same setup as the other repos' Hugo sites (`bitsy-services/wiki`, `uniteum/docs`, …). The live wiki (superseding `gargantis.wiki`) is GitHub-renderable plain Markdown in `site/content/wiki/`, page names lowercase; a Goldmark render hook keeps `[text](page.md)` links valid on both GitHub and Hugo, and renders a not-yet-written target as muted text so entries can link ahead of themselves. Build with `hugo -s site`; output `site/public/` (git-ignored) deploys to Cloudflare Workers and is publishable to IPFS. |
 | `LICENSE` | Project license. |
 | `gargantis.code-workspace` | Multi-root VS Code workspace; also mounts the legacy `gargantis-*` repos read-only for reference. |
 
