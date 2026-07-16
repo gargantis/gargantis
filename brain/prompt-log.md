@@ -15,3 +15,4 @@ with the rule, or delete the line). An empty/all-resolved log is the goal.
 Format (auto-appended): `- <date> | <tool>(<target>) | fix:<rule> | pending`
 
 ---
+- 2026-07-16 | AskUserQuestion(?) | fix:hook matcher — AskUserQuestion is a deliberate question, not a permission gap; PermissionRequest hook now filters it out | resolved

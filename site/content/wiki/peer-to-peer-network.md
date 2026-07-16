@@ -3,7 +3,7 @@ title: "Peer-to-Peer Network"
 ---
 
 Gargantis is a **pure peer-to-peer network**: there is no central server and no
-privileged tier. Participants are homogeneous [nodes](Node.md) running
+privileged tier. Participants are homogeneous [nodes](node.md) running
 essentially the same software, and **every node is ephemeral** — any node may
 disappear at any time, and the protocol treats this as the normal case, never
 the exception. A node that stays online continuously can improve discovery
@@ -14,22 +14,22 @@ correctness and liveness must hold even if no node is permanent.
 ## Why pure P2P
 
 - **No single point of failure or control.** The
-  [Gargantisphere](Gargantisphere.md) survives any individual node leaving.
+  [Gargantisphere](gargantisphere.md) survives any individual node leaving.
 - **Content-addressed data.** Scene and stream data is identified by hash and
-  fetched from whoever has it, via [Helia / IPFS](Helia-and-IPFS.md), not from
+  fetched from whoever has it, via [Helia / IPFS](helia-and-ipfs.md), not from
   an owning server.
-- **Locality of interest.** A node subscribes only to the [realm](Realm.md)
+- **Locality of interest.** A node subscribes only to the [realm](realm.md)
   partitions it can see, using a
-  [Bounding Volume Hierarchy](Bounding-Volume-Hierarchy.md), so traffic scales
+  [Bounding Volume Hierarchy](bounding-volume-hierarchy.md), so traffic scales
   with attention rather than world size.
 
 ## Mechanisms
 
-- **Transport & discovery:** libp2p (via [Helia](Helia-and-IPFS.md)) — peer
+- **Transport & discovery:** libp2p (via [Helia](helia-and-ipfs.md)) — peer
   discovery, NAT traversal, and pubsub topics per realm/stream.
-- **Replication:** the append-only [log](The-Log.md) model gives a deterministic
+- **Replication:** the append-only [log](the-log.md) model gives a deterministic
   *ordering* so peers that consume the same inputs **converge** to the same
-  state (see [Web Stream Message Protocol](Web-Stream-Message-Protocol.md)).
+  state (see [Web Stream Message Protocol](web-stream-message-protocol.md)).
   This is convergence of state, not a guarantee that any byte is persisted —
   see *Data availability* below.
 - **Data availability under churn:** since every node is ephemeral, content is
@@ -46,5 +46,5 @@ correctness and liveness must hold even if no node is permanent.
 
 ## See also
 
-- [Node](Node.md) · [Gargantis Architecture](Gargantis-Architecture.md) ·
-  [Helia and IPFS](Helia-and-IPFS.md)
+- [Node](node.md) · [Gargantis Architecture](gargantis-architecture.md) ·
+  [Helia and IPFS](helia-and-ipfs.md)

@@ -15,37 +15,64 @@ vision** — they are not verbatim copies.
 ## What Gargantis is
 
 **Gargantis is a protocol** — not a company or a product. It defines a
-**pure peer-to-peer network of homogeneous [browser nodes](Node.md)**. Every
+**pure peer-to-peer network of homogeneous [browser nodes](node.md)**. Every
 node runs essentially the same software and is **ephemeral** — any node may
 disappear at any time, and the protocol assumes this. Some may run as always-on
 services and so improve availability and discovery at the margin, but **the
 network must never depend on them**, and there is **no central server** in the
 architecture. Computation is **JavaScript** on the CPU and the **GPU via
 WebGL**. Content addressing, storage, and transport are built on
-**[Helia / IPFS](Helia-and-IPFS.md)**.
+**[Helia / IPFS](helia-and-ipfs.md)**.
 
 The network as a whole — the universe of all interconnected worlds — is the
-**[Gargantisphere](Gargantisphere.md)**. A single world (or region of one) is a
-**[Realm](Realm.md)**. Realms connect to one another through
-**[Portals](Portal.md)**, the way web pages link to one another.
+**[Gargantisphere](gargantisphere.md)**. A single world (or region of one) is a
+**[Realm](realm.md)**. Realms connect to one another through
+**[Portals](portal.md)**, the way web pages link to one another.
 
 ## Backbone entries
 
-- [Gargantis Architecture](Gargantis-Architecture.md) — how the pieces fit
-- [Peer-to-Peer Network](Peer-to-Peer-Network.md) — the network model
-- [Node](Node.md) — the homogeneous browser node
-- [Helia and IPFS](Helia-and-IPFS.md) — content addressing & transport
-- [Gargantisphere](Gargantisphere.md) — the universe of realms
-- [Realm](Realm.md) — a single world / region
-- [Portal](Portal.md) — links between realms
-- [Scene Composition Protocol](Scene-Composition-Protocol.md) — transferring 3D scenes
-- [Gargantis Scout](Gargantis-Scout.md) — the browser-based explorer
+- [Gargantis Architecture](gargantis-architecture.md) — how the pieces fit
+- [Peer-to-Peer Network](peer-to-peer-network.md) — the network model
+- [Node](node.md) — the homogeneous browser node
+- [Helia and IPFS](helia-and-ipfs.md) — content addressing & transport
+- [Gargantisphere](gargantisphere.md) — the universe of realms
+- [Realm](realm.md) — a single world / region
+- [Portal](portal.md) — links between realms
+- [Scene Composition Protocol](scene-composition-protocol.md) — transferring 3D scenes
+- [Gargantis Scout](gargantis-scout.md) — the browser-based explorer
+
+## Data & streams
+
+- [Scene Composition Protocol](scene-composition-protocol.md) — transferring 3D scenes
+- [JSON-3D](json-3d.md) — the scene/event interchange format
+- [Gargontology](gargontology.md) — the vocabulary a scene is built from
+- [Structural Stream](structural-stream.md) — slowly-varying structure
+- [Parameter Stream](parameter-stream.md) — quickly-varying values
+- [Web Stream Message Protocol](web-stream-message-protocol.md) — replicated-log streams
+- [The Log](the-log.md) — append-only records, and why they converge
+
+## Scene & simulation
+
+- [Scene Hierarchy](scene-hierarchy.md) — the tree of objects a node renders
+- [Transform](transform.md) — position, rotation, scale
+- [Mesh](mesh.md) — surfaces as triangles
+- [Vertex](vertex.md) — points and their attributes
+- [Bounding Volume Hierarchy](bounding-volume-hierarchy.md) — subscribing to what you can see
+- [Game Loop](game-loop.md) — the per-realm simulation step
+- [Persona](persona.md) — how a user is represented, and travels
+
+Each entry carries an **External links** section pointing at the prior art for
+its idea — the industry-standard formats, algorithms, and papers that solve a
+similar problem — so an entry can be read against what already exists rather
+than in isolation.
 
 ## Deferred (added in later passes)
 
-JSON-3D, Scene Hierarchy, Structural Stream, Parameter Stream, The Log,
-Web Stream Message Protocol, Game Loop, Persona, Gargontology, Transform,
-Mesh, Vertex, Bounding Volume Hierarchy, materials & lighting. Stale legacy
-pages (AWS/CloudFront origin, Steam client, GitLab/Terraform, Aeron) are
-intentionally **not** migrated; their durable ideas are folded into the
-entries above.
+Materials & lighting. Stale legacy pages (AWS/CloudFront origin, Steam client,
+GitLab/Terraform, Aeron) are intentionally **not** migrated; their durable ideas
+are folded into the entries above.
+
+Several entries record an open question rather than a decision — rotation
+representation, baselining, total order across peers, persona identity. These
+are marked **not yet specified** in place; none is settled by being written
+down here.

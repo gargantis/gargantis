@@ -3,6 +3,9 @@
     "defaultMode": "auto",
     "allow": [
       "Bash(git:*)",
+      "Bash(git -C:*)",
+      "Bash(hugo:*)",
+      "Bash(python3:*)",
       "Bash(ls:*)",
       "Bash(cat:*)",
       "Bash(find:*)",
@@ -42,7 +45,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "jq -r '\"- \\(now|strftime(\"%Y-%m-%d\")) | \\(.tool_name)(\\(.tool_input.command // .tool_input.file_path // \"?\")) | fix: | pending\"' >> \"$CLAUDE_PROJECT_DIR/brain/prompt-log.md\" || true"
+            "command": "jq -r 'select(.tool_name != \"AskUserQuestion\") | \"- \\(now|strftime(\"%Y-%m-%d\")) | \\(.tool_name)(\\(.tool_input.command // .tool_input.file_path // \"?\")) | fix: | pending\"' >> \"$CLAUDE_PROJECT_DIR/brain/prompt-log.md\" || true"
           }
         ]
       }
