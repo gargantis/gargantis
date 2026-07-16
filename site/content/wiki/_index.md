@@ -76,3 +76,13 @@ Several entries record an open question rather than a decision — rotation
 representation, baselining, total order across peers, persona identity. These
 are marked **not yet specified** in place; none is settled by being written
 down here.
+
+## Open problems
+
+- [Open Problems](open-problems.md) — the register of known conceptual
+  conflicts, gaps, and inconsistencies across these entries
+
+The in-place **not yet specified** markers say *that* a question is open.
+[Open Problems](open-problems.md) says *what breaks if it stays open*, and
+carries the conflicts that span more than one entry — where entries contradict
+each other, or assert as settled something no entry specifies.

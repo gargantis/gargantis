@@ -8,6 +8,11 @@ languageCode = 'en-us'
 title = 'Gargantis'
 theme = 'hugo-book'
 
+# CLAUDE.md files are agent instructions that live beside the content they
+# govern (Claude Code loads them per-directory). They are not wiki entries —
+# without this, Hugo renders content/wiki/CLAUDE.md as the page /wiki/claude/.
+ignoreFiles = ['CLAUDE\.md$']
+
 [params]
   BookToC = true
   BookSection = 'wiki'
