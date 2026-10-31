@@ -21,8 +21,8 @@
       "path": "../gargantis-scout"
     },
     {
-      "name": "gargantis.wiki",
-      "path": "../gargantis.wiki"
+      "name": "gargantis-wiki",
+      "path": "../gargantis-wiki"
     }
   ],
   "settings": {
