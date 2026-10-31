@@ -3,7 +3,7 @@
 # vendored as a git submodule under themes/hugo-book, content in a BookSection
 # folder. Build: `hugo -s site`. Output (git-ignored): site/public/.
 
-baseURL = 'https://gargantis.example/' # TODO: set the real production domain
+baseURL = 'https://gargantis.com/'
 languageCode = 'en-us'
 title = 'Gargantis'
 theme = 'hugo-book'
