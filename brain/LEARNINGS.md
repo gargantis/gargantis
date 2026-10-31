@@ -9,6 +9,22 @@ top.
 
 ---
 
+### 2026-10-31 — Name shared code for what it guarantees
+
+- **Feedback:** The repo extracted from amorfus's and roslambo's shared
+  checks was first named `gate`, after when the checks run. A discussion of
+  what abstraction it implements beyond those two apps settled on
+  hermeticity (an app depends on nothing and reveals nothing it hasn't
+  declared). The proposed `hermetic` was turned down as an adjective in
+  favour of the noun `hermet`, a deliberate pun on hermit: the hermit crab,
+  named for the recluse, lives in a borrowed shell.
+  **Change:** Renamed the repo, the apps' submodule path and every reference
+  to `hermet`; its README opens with the gloss, and its CLAUDE.md says the
+  spelling is deliberate. General form — **name shared code for the
+  guarantee it enforces, not the step that runs it, and make it a noun;
+  check it against terms the repos already use** (`gate` already meant each
+  app's `npm run check`).
+
 ### 2026-07-16 — Ask when the request's premise contradicts the repo
 
 - **Feedback:** A request to lowercase, then enrich, the pages of the legacy
