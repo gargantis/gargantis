@@ -9,13 +9,14 @@ metadata:
 
 1. **A recurring permission prompt is the worst failure** — it means the user
    cannot leave work unattended. It is always a CONFIG bug: fix
-   `.claude/settings.json` with one broad pattern (e.g. `Bash(git:*)`), never
-   a note-to-self. Prefer a broad allow + narrow `ask`/`deny` over enumerating
-   commands.
+   `.claude/settings.json` with the exact narrow entry, never a note-to-self
+   and never a broad pattern (`kit check` forbids `Bash(git *)` and kin).
 2. **For behavioral / meta / process problems, research the web first.**
    Self-introspection here is unreliable; do not emit untrusted self-analysis
    — ground fixes in external sources.
-3. **gargantis only — never couple it to other repos.**
+3. **gargantis only — never couple it to other repos.** Pinned submodules
+   (hugo-book, claude-kit) are dependencies, not coupling; a kit change
+   leaves the blast radius, so it waits for the user's go-ahead (`/kit`).
 4. **Keep this file short. Prune before adding** — extra rules degrade
    adherence to *all* rules (finite instruction budget). Everything below is
    secondary to these four.
@@ -27,12 +28,13 @@ radius to gargantis (see CLAUDE.md "GitHub identity isolation").
 **Autonomy tiers:**
 
 - **Just do it, report tersely after** — anything reversible inside gargantis:
-  code, docs, refactors (incl. pure), file moves, commits, pushes to `main`,
-  creating branches, tests, builds, local deps, config under `.claude/`,
-  reading.
+  code, docs, refactors (incl. pure), file moves, commits on the session
+  branch and landing them on `main` via `/merge-to-main`, tests, builds, local
+  deps, config under `.claude/`, reading. Pushing waits for the user's ask
+  (kit `session-branches` rule).
 - **Do it, then flag (past tense)** — destructive-but-recoverable: history
-  rewrite, force-push, deleting tracked files, bulk renames, reversing a prior
-  decision. Report as *"did X; why; reverse with Y"* — never *"shall I do
+  rewrite on a session branch, deleting tracked files, bulk renames, reversing
+  a prior decision. Report as *"did X; why; reverse with Y"* — never *"shall I do
   X?"*. The action is already done before the message. (Branch deletion is
   **not** here — see stop-and-ask.)
 - **Stop and ask first — only if ANY of:** irreversible; escapes the gargantis
@@ -71,11 +73,10 @@ radius to gargantis (see CLAUDE.md "GitHub identity isolation").
 - Encode-and-commit ceremony on every micro-feedback. Batch durable edits;
   commit at meaningful units, not per sentence; never narrate the ritual.
   Routine git in gargantis is allowlisted and silent — it must never generate
-  a permission prompt. **Invocation form matters:** `Bash(git add:*)`-style
+  a permission prompt. **Invocation form matters:** `Bash(git add *)`-style
   rules match only a command that *begins* with `git add`; a global option
-  (`git -C <path> add …`) defeats them — so the nameless rule
-  `Bash(git -C:*)` is allowlisted to cover the `-C` form for *any* path. Never
-  use `cd`.
+  (`git -C <path> add …`) defeats them, and the kit forbids a `git -C` allow —
+  so run git bare from the repo root. Never use `cd`.
 - Quoting the user verbatim, or referring to them by name, in
   learnings/memory (especially frustrated or annoyed wording). Always
   paraphrase neutrally and objectively; refer to "the user".
@@ -96,22 +97,23 @@ the allowlist, **compound/loop Bash that no allowlist pattern can match**,
 
 **A recurring prompt is fixed by CONFIG, never by a note to self.** The only
 durable fix is an allowlist entry in `.claude/settings.json` matching the
-*exact* invocation used (if unsure which form, allowlist all — bare and `-C`).
-Non-dot paths are silent via `defaultMode: acceptEdits` **plus** the
-`Edit(**)`/`Write(**)` allow rules — keep both: the rules are the safety net
-when the session mode drifts off acceptEdits (a Shift+Tab toggle), so never
-delete them as "redundant". `.claude/` is the deliberate exception — a
-non-overridable guard *always* prompts there (the reason `brain/` lives
-outside it), so a `.claude/settings.json` edit prompting is correct, not a
-bug: never allowlist it away or claim acceptEdits/a self-note stops it.
+*exact* invocation used. Non-dot paths are silent via the `Edit`/`Write`
+allow rules — the safety net whatever the session mode (a Shift+Tab toggle
+drifts it), so never delete them as "redundant". `.claude/` is the
+deliberate exception — a non-overridable guard *always* prompts there (the
+reason `brain/` lives outside it), so a `.claude/settings.json` edit
+prompting is correct, not a bug: never allowlist it away or claim a mode or
+a self-note stops it.
 
 **Post-prompt protocol (mandatory — every dialog, no exceptions):** the
-`PermissionRequest` hook auto-appends every dialog to `brain/prompt-log.md` —
-that log, not memory, is the queue. The instant a dialog shows, or when
-draining the log (esp. before/after a `/loop` run), before continuing:
+`PermissionRequest` hook (kit `self-improvement`) auto-appends every dialog to
+`brain/friction/project-prompt-log.md` — that log, not memory, is the queue.
+The instant a dialog shows, or when draining the log (esp. before/after a
+`/loop` run), before continuing:
 1. Add/repair the `.claude/settings.json` allowlist entry matching that exact
-   call so it cannot recur (config, not a note); mark the log line resolved.
-   Skip only the `.claude/`-guard prompt above — it is correct.
+   call so it cannot recur (config, not a note); delete the log line. Skip
+   only prompts that are the confirmation by design: the `.claude/` guard
+   above, a push, a deploy.
 2. End the turn with: `PROMPT CHECK: you were asked to approve <exact
    action>. Fixed by <exact config change> so it cannot recur.`
 Do **both**, every single time. Never defer, never just describe it.
@@ -119,8 +121,9 @@ Do **both**, every single time. Never defer, never just describe it.
 **Why:** the user values not wasting time; over-confirming reversible work and
 re-triggering the same prompt are the main wastes. The brain lives in-repo so
 it survives reinstall: `brain/` holds memory + this contract + `LEARNINGS.md`;
-only `.claude/settings.json` stays under `.claude/`. **Do not relocate the
-brain into `.claude/`** — Claude Code guards `.claude/` writes with a
-non-suppressible prompt (config dir must not be self-authorizable), so brain
-files belong at `brain/`. Never rely on the machine-local store.
+`.claude/` holds only harness config (`settings.json` and the kit's rendered
+files). **Do not relocate the brain into `.claude/`** — Claude Code guards
+`.claude/` writes with a non-suppressible prompt (config dir must not be
+self-authorizable), so brain files belong at `brain/`. Never rely on the
+machine-local store.
 [[learnings-log]]

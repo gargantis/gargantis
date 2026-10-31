@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "slices": [
+    "core",
+    "hugo-wiki",
+    "self-improvement",
+    "session-branch"
+  ],
+  "params": {
+    "gate": "bash .claude/vendor/kit/bin/kit check",
+    "memory_root": "brain",
+    "wiki_dir": "site/content"
+  },
+  "exclude": []
+}

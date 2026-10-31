@@ -38,13 +38,17 @@ Committed so it survives reinstall on any machine; split deliberately:
 - `brain/agent-operating-model.md` — autonomy/behavior contract (auto-loaded).
 - `brain/LEARNINGS.md` — feedback→change archive; **not** auto-loaded (grows
   unbounded). Consult before similar work.
-- `.claude/settings.json` — the permission allowlist; the *only* brain file
-  under `.claude/`. The rest lives at `brain/`, not `.claude/`, on purpose —
-  **do not relocate it** (rationale: agent-operating-model.md "Why").
+- `.claude/` — harness config only: `settings.json` (permissions, hooks) and
+  what the vendored claude-kit renders (`.claude/kit.json` picks the slices;
+  change a rendered file only via `/kit`). The brain lives at `brain/`, not
+  `.claude/`, on purpose — **do not relocate it** (rationale:
+  agent-operating-model.md "Why").
 
-On feedback/correction: append a Feedback→Change entry to `brain/LEARNINGS.md`;
-if it is a durable fact, add/update a `brain/` file + the `brain/MEMORY.md`
-index. Operate per the autonomy tiers in `brain/agent-operating-model.md`.
+On feedback/correction: when it changes something, append a Feedback→Change
+entry to `brain/LEARNINGS.md`; friction not yet acted on goes to
+`brain/friction/` (kit `self-improvement` rule). If it is a durable fact,
+add/update a `brain/` file + the `brain/MEMORY.md` index. Operate per the
+autonomy tiers in `brain/agent-operating-model.md`.
 
 @brain/MEMORY.md
 @brain/agent-operating-model.md
