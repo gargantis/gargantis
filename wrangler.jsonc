@@ -1,0 +1,14 @@
+{
+  "name": "gargantis",
+  "compatibility_date": "2026-10-30",
+  // Builds with the Hugo pinned in site/build.sh, not the build image's.
+  "build": { "command": "bash site/build.sh" },
+  // Assets only: no "main", so no Worker script ever runs.
+  "assets": {
+    "directory": "./site/public",
+    "not_found_handling": "404-page"
+  },
+  // Request logs would keep visitor IP addresses.
+  "observability": { "enabled": false },
+  "routes": [{ "pattern": "gargantis.com", "custom_domain": true }]
+}

@@ -2,9 +2,11 @@
 # (bitsy-services/wiki, uniteum/docs, gyrealm, tinarex): the hugo-book theme,
 # vendored as a git submodule under themes/hugo-book, content in a BookSection
 # folder. Build: `hugo -s site`. Output (git-ignored): site/public/.
+# Deploy: `npx wrangler deploy` from the repo root (wrangler.jsonc), which
+# rebuilds with the Hugo pinned in site/build.sh.
 
 baseURL = 'https://gargantis.com/'
-languageCode = 'en-us'
+locale = 'en-us'
 title = 'Gargantis'
 theme = 'hugo-book'
 

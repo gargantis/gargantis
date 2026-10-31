@@ -1,6 +1,6 @@
 ## Deploy
 
-Not stated yet. Treat a push of the trunk as a production deploy, and say so before pushing it.
+`npx wrangler deploy` from the repo root is the production deploy: it builds the site with the Hugo pinned in `site/build.sh` and publishes `site/public/` to the `gargantis` Worker at https://gargantis.com/. Run it only when the user asks. A push of `main` does not deploy: the repo is not connected to Workers Builds.
 
 ## Gate
 
