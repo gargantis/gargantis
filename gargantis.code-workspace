@@ -5,6 +5,14 @@
       "path": "."
     },
     {
+      "name": "amorfus",
+      "path": "../amorfus"
+    },
+    {
+      "name": "roslambo",
+      "path": "../roslambo"
+    },
+    {
       "name": "gargantis-alpha-server",
       "path": "../gargantis-alpha-server"
     },
