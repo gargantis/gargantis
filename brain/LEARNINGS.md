@@ -9,6 +9,21 @@ top.
 
 ---
 
+### 2026-11-13 — Commits carry the claudebitsy noreply address
+
+- **Feedback:** Asked what the commit address was, the agent answered from
+  `brain/github-isolation.md`: an `includeIf "gitdir:~/git/gargantis/"` rule
+  gave commits inside the tree the dedicated account's noreply address and a
+  personal address outside it. The user rejected that rule and chose the
+  claudebitsy address. The machine had no such rule anyway: git's global
+  config already set claudebitsy's noreply address for every repo.
+  **Change:** Setup step 3 now records the global `user.name` and
+  `user.email` (claudebitsy and its noreply address), and Identifiers says
+  commits are credited to claudebitsy, a different account from the
+  dedicated one. The includeIf rule and the personal address are gone from
+  the doc. General form — **check a documented mechanism against the
+  machine (`git config --show-origin`) before repeating it as fact.**
+
 ### 2026-10-31 — Name shared code for what it guarantees
 
 - **Feedback:** The repo extracted from amorfus's and roslambo's shared

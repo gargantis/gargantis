@@ -14,6 +14,8 @@ bitsy) repos. Never weaken it to a shared credential.
 
 - Org `gargantis`; dedicated machine account `claude-paul-reinholdtsen`
   (id 285327859) — all work here, nowhere else.
+- Commit author `claudebitsy` (id 347214911), a different account: commits
+  carry its noreply address (setup step 3).
 - Remote `origin` only: `git@github.com-gargantis:gargantis/gargantis.git`.
 - Default branch `main`.
 
@@ -23,10 +25,10 @@ bitsy) repos. Never weaken it to a shared credential.
    `Host` alias in `~/.ssh/config` pointing at it.
 2. **gh CLI:** isolated config dir `~/.config/gh-gargantis`; `gh auth` into it.
    The default `~/.config/gh` is intentionally logged into nothing.
-3. **Commit identity:** `git includeIf "gitdir:~/git/gargantis/"` sets the
-   account's GitHub noreply email inside the tree; outside it stays
-   `paul@bitsy.services`. (`~/` is git's portable, username-free form for
-   `includeIf gitdir`.)
+3. **Commit identity:** git's global `user.name` is `claudebitsy` and
+   `user.email` is `347214911+claudebitsy@users.noreply.github.com`, that
+   account's GitHub noreply address. It applies to every repo on the
+   machine, and no commit shows a real address.
 
 ## How `GH_CONFIG_DIR` is wired (no per-command prefix)
 
