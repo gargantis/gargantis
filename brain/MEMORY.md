@@ -6,3 +6,4 @@ available on any machine after a clone. The machine-local Claude memory store is
 a disposable cache only — record durable facts here.
 
 - [agent-operating-model.md](agent-operating-model.md) — how the user and Claude work together: autonomy tiers, terseness, in-repo brain
+- [Unbounded research stalled a workflow](friction/global-unbounded-research-stage.md) — before putting a web-research stage in a workflow

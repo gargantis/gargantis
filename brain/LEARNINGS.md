@@ -9,20 +9,28 @@ top.
 
 ---
 
-### 2026-11-13 — Commits carry the claudebitsy noreply address
+### 2026-11-13 — Commits carry claudebitsy's regular address
 
 - **Feedback:** Asked what the commit address was, the agent answered from
   `brain/github-isolation.md`: an `includeIf "gitdir:~/git/gargantis/"` rule
   gave commits inside the tree the dedicated account's noreply address and a
-  personal address outside it. The user rejected that rule and chose the
-  claudebitsy address. The machine had no such rule anyway: git's global
-  config already set claudebitsy's noreply address for every repo.
-  **Change:** Setup step 3 now records the global `user.name` and
-  `user.email` (claudebitsy and its noreply address), and Identifiers says
-  commits are credited to claudebitsy, a different account from the
-  dedicated one. The includeIf rule and the personal address are gone from
-  the doc. General form — **check a documented mechanism against the
-  machine (`git config --show-origin`) before repeating it as fact.**
+  personal address outside it. The machine had no such rule: git's global
+  config set claudebitsy's noreply address for every repo. The user rejected
+  the documented rule and asked for the claudebitsy email. The agent took
+  that to mean the noreply address already in use; the user clarified they
+  meant the account's regular address, and set it themselves in git's
+  global config, for every repo. Checking the rest of the setup showed this
+  machine has none of the dedicated account's plumbing (no `id_gargantis`
+  key, no `github.com-gargantis` alias, `gh` logged out, `origin` on plain
+  `github.com`); the user chose to restore it rather than rewrite the docs.
+  **Change:** Setup step 3 now records git's global name and email
+  (claudebitsy and its regular address), and Identifiers says commits are
+  credited to claudebitsy, a different account from the dedicated one. The
+  includeIf rule and the personal address are gone from the doc; the rest
+  of the isolation docs stays as it is until the restore. General form —
+  **check a documented mechanism against the machine (`git config
+  --show-origin`) before repeating it as fact, and read an account's
+  "email" as its regular address unless noreply is named.**
 
 ### 2026-10-31 — Name shared code for what it guarantees
 
