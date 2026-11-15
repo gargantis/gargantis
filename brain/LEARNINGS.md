@@ -9,6 +9,32 @@ top.
 
 ---
 
+### 2026-11-14 — claudebitsy is the dedicated account
+
+- **Feedback:** Told that pushes waited on restoring a separate account, the
+  user pointed out that pushing already worked as `claudebitsy`, doubted the
+  separate-account rule had ever been theirs, and said `claudebitsy` had been
+  meant as Claude's dedicated account all along. The record fits: the rule's
+  text first appears in an agent-written commit on 2026-05-16 (though the old
+  account was already authoring commits that day), the old account last
+  authored a commit on 2026-10-19, and this machine has used only
+  `claudebitsy` since it was set up on 2026-10-23. In the 2026-11-13 entry
+  below, the user chose to restore "the dedicated setup" from a question that
+  named the old account only by its numeric id and said `gh` was logged out,
+  which held only under this repo's `GH_CONFIG_DIR` hook. The user meant
+  `claudebitsy`; the agent took it as the old account, and a later audit
+  carried the restore forward as a blocker.
+  **Change:** `CLAUDE.md`, `agent-operating-model.md` and the setup doc,
+  renamed `brain/github-identity.md`, now name `claudebitsy`, this machine's
+  default SSH key and the default `gh` login. The SessionStart hook that set
+  `GH_CONFIG_DIR` is gone, and so is the claim that the credential keeps work
+  inside gargantis: `claudebitsy` also pushes to the user's other repos, so
+  the stop-and-ask tier does that job, and the exemption for isolation
+  plumbing went with the plumbing. General form — **when asking the user to
+  choose between accounts, name each one rather than giving only its id, and
+  check every fact the question states without the session's own
+  overrides.**
+
 ### 2026-11-13 — Commits carry claudebitsy's regular address
 
 - **Feedback:** Asked what the commit address was, the agent answered from

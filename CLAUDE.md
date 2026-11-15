@@ -16,15 +16,13 @@ time.
   repo docs. Never the machine-local Claude memory store
   (`~/.claude/projects/.../memory/`): path-keyed, never in git, a disposable
   cache.
-- **GitHub identity is sandboxed — do not weaken it.** All work uses the
-  dedicated machine account `claude-paul-reinholdtsen` on org `gargantis`,
-  remote `origin` only, default branch `main`. Never use the default `gh`
-  login, `~/.ssh/id_ed25519`, or a shared credential; never repoint `origin`.
-  If `gh` auth fails the account PAT likely expired — ask the user to
-  regenerate it on that account; never fall back to default credentials.
-  Setup recipe & mechanism: [brain/github-isolation.md](brain/github-isolation.md).
-  **Why:** that separate account is the hard boundary — *physically incapable*
-  of reaching the user's other (personal / bitsy) repos.
+- **GitHub identity: `claudebitsy`**, Claude's dedicated account. git and `gh`
+  use this machine's default SSH key and default `gh` login, both
+  `claudebitsy`'s. Org `gargantis`, remote `origin` only, default branch
+  `main`. The account also reaches the user's other repos, so the autonomy
+  contract's stop-and-ask tier, not the credential, keeps work inside
+  gargantis. If `gh` auth fails, ask the user to log `gh` in again as
+  `claudebitsy`. Setup: [brain/github-identity.md](brain/github-identity.md).
 - **Quality bar:** every artifact — code, docs, Claude's own config — tends
   toward highest accuracy/readability with low technical debt. Proactively
   surface improvements incl. pure refactors; apply + report low-risk reversible

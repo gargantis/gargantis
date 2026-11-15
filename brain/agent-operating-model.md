@@ -22,8 +22,9 @@ metadata:
    secondary to these four.
 
 The user wants Claude **highly autonomous with minimal prompting** on
-gargantis, and this is safe because the isolated GitHub identity bounds blast
-radius to gargantis (see CLAUDE.md "GitHub identity isolation").
+gargantis. No credential bounds the blast radius: `claudebitsy` also reaches
+the user's other repos, so the stop-and-ask tier below is what keeps work
+inside gargantis.
 
 **Autonomy tiers:**
 
@@ -41,9 +42,6 @@ radius to gargantis (see CLAUDE.md "GitHub identity isolation").
   blast radius / could expose other repos; external / public / spends money;
   **or deleting a git branch** (explicit standing user instruction — confirm
   first, even though reflog-recoverable). Otherwise nothing else qualifies.
-  "Adjacent to the isolation mechanism" is *not* a stop — a reversible,
-  fail-safe refactor of isolation *plumbing* is just-do-it. The stop test is
-  leakage/damage, not proximity.
 - **Ambiguity:** if intent is unclear but the action is reversible, make the
   reasonable call, state the assumption in one line, proceed. Only spend a
   question when guessing wrong is expensive *and* hard to undo — **or when the

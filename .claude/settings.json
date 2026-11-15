@@ -123,10 +123,6 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/kit/branch-context.sh\""
-          },
-          {
-            "type": "command",
-            "command": "[ -n \"$CLAUDE_ENV_FILE\" ] && echo 'export GH_CONFIG_DIR=$HOME/.config/gh-gargantis' >> \"$CLAUDE_ENV_FILE\" || true"
           }
         ]
       }
