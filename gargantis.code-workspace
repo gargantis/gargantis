@@ -21,6 +21,10 @@
       "path": "../hermet"
     },
     {
+      "name": "chess-arbiter",
+      "path": "../chess-arbiter"
+    },
+    {
       "name": "gargantis-alpha-server",
       "path": "../gargantis-alpha-server"
     },
