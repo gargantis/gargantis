@@ -1,3 +1,5 @@
+<img src="site/static/favicon.svg" alt="" width="96" align="right">
+
 # Gargantis
 
 **Gargantis is a protocol** — not a company or product name.

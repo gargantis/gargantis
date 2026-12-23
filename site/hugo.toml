@@ -19,6 +19,12 @@ ignoreFiles = ['CLAUDE\.md$']
   BookToC = true
   BookSection = 'wiki'
   BookSearch = true
+  # The logo is one file, static/favicon.svg: the favicon, the sidebar logo
+  # and, at that path, the icon in the theme's web-app manifest. Its embedded
+  # C2PA credential is signed over the rest of the file, so replace the file
+  # whole rather than edit it.
+  BookLogo = 'favicon.svg'
+  BookFavicon = 'favicon.svg'
 
 [markup]
   [markup.goldmark]
