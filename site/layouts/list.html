@@ -1,0 +1,8 @@
+{{- /* The home page and section pages: the frontmatter title as the h1, as in
+single.html. */ -}}
+{{ define "main" }}
+  <article class="markdown book-article">
+    {{- with .Title }}<h1>{{ . }}</h1>{{ end -}}
+    {{- .Content -}}
+  </article>
+{{ end }}

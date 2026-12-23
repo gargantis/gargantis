@@ -1,0 +1,9 @@
+{{- /* hugo-book shows a page's title only in its mobile header, so on desktop
+a page would have no visible title. Render the frontmatter title as the
+article's h1; page bodies start at ##. list.html does the same for sections. */ -}}
+{{ define "main" }}
+  <article class="markdown book-article">
+    {{- with .Title }}<h1>{{ . }}</h1>{{ end -}}
+    {{- .Content -}}
+  </article>
+{{ end }}

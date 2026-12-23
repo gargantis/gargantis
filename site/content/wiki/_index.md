@@ -3,8 +3,6 @@ title: "Gargantis Wiki"
 weight: 1
 ---
 
-# Gargantis Wiki
-
 This is the **Gargantis wiki**: plain Markdown, version-controlled with the
 protocol and built into this Hugo static site (deployed on Cloudflare Workers
 and publishable to IPFS). It supersedes the legacy `gargantis.wiki` repo, whose
