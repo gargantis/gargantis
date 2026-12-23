@@ -1,0 +1,7 @@
+{{- /* The logo, favicon.svg, and the bitmaps favicons.py renders from it.
+The ICO comes first with sizes="32x32" and the SVG last, as
+https://evilmartians.com/chronicles/how-to-favicon-in-2021-six-files-that-fit-most-needs
+recommends: that sizes value stops Chrome choosing the ICO over the SVG. */ -}}
+<link rel="icon" href="{{ "favicon.ico" | relURL }}" sizes="32x32">
+<link rel="icon" href="{{ "favicon.png" | relURL }}" type="image/png" sizes="192x192">
+<link rel="icon" href="{{ "favicon.svg" | relURL }}" type="image/svg+xml">
