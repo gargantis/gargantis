@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512" role="img" aria-label="Gargantis" xmlns:c2pa="http://c2pa.org/manifest">
   <title>Gargantis</title>
   <!-- Portals -->
-  <circle cx="50.00" cy="23.64" r="15.01" fill="#3B2F9E"/>
+  <circle cx="50.00" cy="23.64" r="15.01" fill="#4D3EC8"/>
   <circle cx="79.99" cy="75.59" r="15.01" fill="#0FB5AE"/>
   <circle cx="20.01" cy="75.59" r="15.01" fill="#F5A524"/>
   <!-- Arcs from portal to portal: each starts inside its own portal, clear of the arc arriving there, and ends over the next one, at its center -->
   <g fill="none" stroke-width="8.66" stroke-linecap="round">
-    <path stroke="#3B2F9E" d="M 60.11 28.43 A 44.99 44.99 0 0 1 79.99 75.59"/>
+    <path stroke="#4D3EC8" d="M 60.11 28.43 A 44.99 44.99 0 0 1 79.99 75.59"/>
     <path stroke="#0FB5AE" d="M 70.79 81.95 A 44.99 44.99 0 0 1 20.01 75.59"/>
     <path stroke="#F5A524" d="M 19.10 64.44 A 44.99 44.99 0 0 1 50.00 23.64"/>
   </g>
