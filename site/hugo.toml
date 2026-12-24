@@ -23,9 +23,9 @@ ignoreFiles = ['CLAUDE\.md$']
   # path, the icon in the theme's web-app manifest. favicons.py renders the
   # favicon.png and favicon.ico beside it, so rerun that when the logo
   # changes; layouts/_partials/docs/html-head-favicon.html links all three, in
-  # place of the theme's BookFavicon. The SVG's embedded C2PA credential is
-  # signed over the rest of the file, so replace the file whole rather than
-  # edit it.
+  # place of the theme's BookFavicon. The SVG still carries the C2PA
+  # credential it came with, but that no longer validates: it was signed
+  # over the file as first added, and the file has been edited since.
   BookLogo = 'favicon.svg'
 
 [markup]
