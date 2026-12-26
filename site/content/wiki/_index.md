@@ -3,6 +3,14 @@ title: "Gargantis Wiki"
 weight: 1
 ---
 
+**Gargantis** is a [peer-to-peer](peer-to-peer-network.md) protocol for a web
+of 3D virtual worlds, joined by [portals](portal.md) the way web pages are
+joined by links. The aim is a shared universe that no one owns and no one can
+shut down. There is no central server: users' own browsers store the worlds and
+run them. Any browser may close at any moment, so the network never depends on
+a particular one staying open. It spreads data across many of them and accepts
+that some data will be lost. The protocol is still being designed.
+
 This is the **Gargantis wiki**: plain Markdown, version-controlled with the
 protocol and built into this Hugo static site (deployed on Cloudflare Workers
 and publishable to IPFS). It supersedes the legacy `gargantis.wiki` repo, whose
