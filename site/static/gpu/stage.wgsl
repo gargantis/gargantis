@@ -1,0 +1,75 @@
+// The stage a primitive is shown on: an eye, a sun that casts shadows, light
+// from the sky, and a floor ruled in metres.
+
+struct View {
+  clip_from_world: mat4x4f,
+  eye: vec3f,
+}
+
+struct Sun {
+  clip_from_world: mat4x4f,  // of the shadow map
+  toward: vec3f,             // the direction to the sun
+  floor_radius: f32,         // how far out the floor is drawn
+}
+
+// The view is the camera's, or the sun's while the shadow map is drawn.
+@group(0) @binding(0) var<uniform> view: View;
+@group(0) @binding(1) var<uniform> sun: Sun;
+@group(0) @binding(2) var shadow_map: texture_depth_2d;
+@group(0) @binding(3) var shadow_sampler: sampler_comparison;
+
+const SUNLIGHT = vec3f(1.8, 1.68, 1.44);
+const SKYLIGHT = vec3f(0.78, 0.86, 0.98);
+const FLOORLIGHT = vec3f(0.46, 0.46, 0.4);
+
+/// The colour behind everything, which the floor fades into.
+const BACKDROP = vec3f(0.74, 0.82, 0.88);
+
+/// How much of the sun a point sees, from 0 to 1, softened over a few texels.
+fn sunlit(world: vec3f) -> f32 {
+  let clip = sun.clip_from_world * vec4f(world, 1.0);
+  let at = clip.xy * vec2f(0.5, -0.5) + 0.5;
+  let texel = 1.0 / vec2f(textureDimensions(shadow_map));
+  var light = 0.0;
+  for (var y = -1.0; y <= 1.0; y += 1.0) {
+    for (var x = -1.0; x <= 1.0; x += 1.0) {
+      light += textureSampleCompareLevel(shadow_map, shadow_sampler, at + 1.2 * vec2f(x, y) * texel, min(clip.z, 1.0));
+    }
+  }
+  return light / 9.0;
+}
+
+/// Light from the sky above and the floor below, for a surface facing this way.
+fn ambient(normal: vec3f) -> vec3f {
+  return mix(FLOORLIGHT, SKYLIGHT, 0.5 + 0.5 * normal.y);
+}
+
+struct FloorPoint {
+  @builtin(position) clip: vec4f,
+  @location(0) world: vec3f,
+}
+
+@vertex
+fn floor_vertex(@builtin(vertex_index) vertex: u32) -> FloorPoint {
+  let corner = vec2f(f32(vertex & 1u), f32(vertex >> 1u)) * 2.0 - 1.0;
+  let world = vec3f(corner.x, 0.0, corner.y) * sun.floor_radius;
+  return FloorPoint(view.clip_from_world * vec4f(world, 1.0), world);
+}
+
+@fragment
+fn floor_fragment(point: FloorPoint) -> @location(0) vec4f {
+  let rules = max(0.25 * rule(point.world.xz), 0.6 * rule(point.world.xz / 5.0));
+  let albedo = mix(vec3f(0.31, 0.33, 0.28), vec3f(0.22, 0.24, 0.21), rules);
+  let light = SUNLIGHT * sun.toward.y * sunlit(point.world) + ambient(vec3f(0.0, 1.0, 0.0));
+  let distance_out = length(point.world.xz) / sun.floor_radius;
+  return vec4f(mix(albedo * light, BACKDROP, smoothstep(0.35, 1.0, distance_out)), 1.0);
+}
+
+/// Lines a pixel wide wherever either coordinate is whole, gone where they
+/// would crowd together.
+fn rule(at: vec2f) -> f32 {
+  let pixel = fwidth(at);
+  let line = 1.0 - min(abs(fract(at - 0.5) - 0.5) / pixel, vec2f(1.0));
+  let fade = 1.0 - smoothstep(vec2f(0.1), vec2f(0.5), pixel);
+  return max(line.x * fade.x, line.y * fade.y);
+}

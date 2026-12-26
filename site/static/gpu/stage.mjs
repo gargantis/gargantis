@@ -1,0 +1,316 @@
+// The stage a primitive is shown on: a camera that turns round it, a sun with a
+// shadow map, and a floor ruled in metres. It draws only when asked to.
+
+const SAMPLES = 4;
+const DEPTH_FORMAT = 'depth24plus';
+const SHADOW_FORMAT = 'depth32float';
+const SHADOW_SIZE = 2048;
+const FIELD_OF_VIEW = 0.6;  // radians, from top to bottom
+const TO_SUN = unit([0.55, 0.75, 0.42]);
+
+export class Stage {
+  /** What stands on the stage: { cast(pass), draw(pass) } for each. */
+  props = [];
+
+  #camera = { yaw: 0.35, pitch: 0.22, distance: 10, target: [0, 0, 0] };
+  #pending = false;
+  #shadowsStale = true;
+
+  static async create(device, canvas, source) {
+    const stage = new Stage(device, canvas);
+    const module = device.createShaderModule({ label: 'stage', code: source });
+    stage.floor = await stage.pipeline('floor', module, {
+      vertex: 'floor_vertex', fragment: 'floor_fragment', topology: 'triangle-strip', groups: [], behind: true,
+    });
+    return stage;
+  }
+
+  constructor(device, canvas) {
+    this.device = device;
+    this.canvas = canvas;
+    this.context = canvas.getContext('webgpu');
+    const format = navigator.gpu.getPreferredCanvasFormat();
+    this.format = `${format}-srgb`;
+    this.context.configure({ device, format, viewFormats: [this.format] });
+
+    const uniform = (label) => device.createBuffer({ label, size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.cameraBuffer = uniform('camera');
+    this.sunBuffer = uniform('sun');
+    this.shadowMap = device.createTexture({
+      label: 'shadow map', size: [SHADOW_SIZE, SHADOW_SIZE], format: SHADOW_FORMAT,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+
+    // The shadow map is drawn from the sun and can only be read once it is done,
+    // so what casts a shadow gets a view and nothing else.
+    const { VERTEX, FRAGMENT } = GPUShaderStage;
+    const view = { binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} };
+    this.castLayout = device.createBindGroupLayout({ label: 'cast', entries: [view] });
+    this.drawLayout = device.createBindGroupLayout({
+      label: 'draw',
+      entries: [
+        view,
+        { binding: 1, visibility: VERTEX | FRAGMENT, buffer: {} },
+        { binding: 2, visibility: FRAGMENT, texture: { sampleType: 'depth' } },
+        { binding: 3, visibility: FRAGMENT, sampler: { type: 'comparison' } },
+      ],
+    });
+    this.castGroup = device.createBindGroup({
+      label: 'cast', layout: this.castLayout,
+      entries: [{ binding: 0, resource: { buffer: this.sunBuffer } }],
+    });
+    this.drawGroup = device.createBindGroup({
+      label: 'draw', layout: this.drawLayout,
+      entries: [
+        { binding: 0, resource: { buffer: this.cameraBuffer } },
+        { binding: 1, resource: { buffer: this.sunBuffer } },
+        { binding: 2, resource: this.shadowMap.createView() },
+        { binding: 3, resource: device.createSampler({ compare: 'less-equal', magFilter: 'linear', minFilter: 'linear' }) },
+      ],
+    });
+
+    this.#listen();
+    new ResizeObserver(() => this.redraw()).observe(canvas);
+  }
+
+  /** A pipeline that draws on the stage or, without a fragment shader, into the
+   *  shadow map. Its own bind groups come after the stage's. What is drawn
+   *  `behind` gives way to anything else at the same depth. */
+  pipeline(label, module, { vertex, fragment, topology, groups, behind = false }) {
+    const { device } = this;
+    const casts = !fragment;
+    return device.createRenderPipelineAsync({
+      label,
+      layout: device.createPipelineLayout({ label, bindGroupLayouts: [casts ? this.castLayout : this.drawLayout, ...groups] }),
+      vertex: { module, entryPoint: vertex },
+      fragment: casts ? undefined : { module, entryPoint: fragment, targets: [{ format: this.format }] },
+      primitive: { topology },
+      depthStencil: {
+        format: casts ? SHADOW_FORMAT : DEPTH_FORMAT, depthWriteEnabled: true, depthCompare: 'less',
+        ...((casts || behind) && { depthBias: 2, depthBiasSlopeScale: 2 }),
+      },
+      multisample: { count: casts ? 1 : SAMPLES },
+    });
+  }
+
+  /** Light a set of points, and show all of them from where the camera now looks. */
+  frame(points) {
+    this.light(points);
+    const { right, up, back } = this.#axes();
+    const tall = Math.tan(FIELD_OF_VIEW / 2);
+    const wide = tall * this.canvas.clientWidth / this.canvas.clientHeight;
+    // The most that any point asks of each side of the picture. Moving the eye
+    // sideways trades one side for the other; moving it back gives to both.
+    const asked = (side, slope) => Math.max(...points.map((point) => dot(point, side) + slope * dot(point, back)));
+    const [left, rightmost] = [asked(scale(right, -1), wide), asked(right, wide)];
+    const [low, high] = [asked(scale(up, -1), tall), asked(up, tall)];
+    const depth = dot(this.centre, back);
+    const eyeDepth = Math.max((left + rightmost) / (2 * wide), (low + high) / (2 * tall));
+    this.#camera.target = add(add(scale(right, (rightmost - left) / 2), scale(up, (high - low) / 2)), scale(back, depth));
+    this.#camera.distance = 1.05 * (eyeDepth - depth);
+    this.redraw();
+  }
+
+  /** Point the sun's shadow map at a set of points. */
+  light(points) {
+    const middle = (axis) => (Math.min(...points.map((p) => p[axis])) + Math.max(...points.map((p) => p[axis]))) / 2;
+    this.centre = [middle(0), middle(1), middle(2)];
+    this.radius = Math.max(...points.map((p) => Math.hypot(...subtract(p, this.centre)))) * 1.02;
+    const eye = add(this.centre, scale(TO_SUN, 2 * this.radius));
+    const matrix = multiply(orthographic(this.radius, this.radius, 3 * this.radius), lookAt(eye, this.centre));
+    this.device.queue.writeBuffer(this.sunBuffer, 0, new Float32Array([...matrix, ...TO_SUN, 6 * this.radius]));
+    this.#shadowsStale = true;
+    this.redraw();
+  }
+
+  /** Draw a frame soon. */
+  redraw() {
+    if (this.#pending) return;
+    this.#pending = true;
+    requestAnimationFrame(() => {
+      this.#pending = false;
+      this.#draw();
+      this.ondraw?.();
+    });
+  }
+
+  /** Where a point falls on the canvas, in CSS pixels, or null if it is behind the camera. */
+  project([x, y, z]) {
+    const m = this.#matrix;
+    const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+    if (w <= 0) return null;
+    return [
+      (0.5 + 0.5 * (m[0] * x + m[4] * y + m[8] * z + m[12]) / w) * this.canvas.clientWidth,
+      (0.5 - 0.5 * (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) * this.canvas.clientHeight,
+    ];
+  }
+
+  turn(yaw, pitch) {
+    const camera = this.#camera;
+    camera.yaw += yaw;
+    camera.pitch = Math.min(Math.max(camera.pitch + pitch, 0.02), 1.5);
+    this.redraw();
+  }
+
+  zoom(factor) {
+    const camera = this.#camera;
+    camera.distance = Math.min(Math.max(camera.distance * factor, 1), 20 * this.radius);
+    this.redraw();
+  }
+
+  #matrix = new Array(16).fill(0);
+
+  #axes() {
+    const { yaw, pitch } = this.#camera;
+    const back = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
+    const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    return { back, right, up: cross(back, right) };
+  }
+
+  #draw() {
+    const { device, canvas } = this;
+    const pixels = Math.min(devicePixelRatio, 2);
+    const width = Math.round(canvas.clientWidth * pixels);
+    const height = Math.round(canvas.clientHeight * pixels);
+    if (!width || !height || !this.radius) return;  // nothing to draw on, or nothing yet to draw
+    if (this.colour?.width !== width || this.colour?.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      this.colour?.destroy();
+      this.depth?.destroy();
+      const target = (label, format) => device.createTexture({
+        label, size: [width, height], format, sampleCount: SAMPLES, usage: GPUTextureUsage.RENDER_ATTACHMENT,
+      });
+      this.colour = target('colour', this.format);
+      this.depth = target('depth', DEPTH_FORMAT);
+    }
+
+    const { target, distance } = this.#camera;
+    const eye = add(target, scale(this.#axes().back, distance));
+    eye[1] = Math.max(eye[1], 0.2);
+    this.#matrix = multiply(perspective(width / height, distance * 0.02, distance + 20 * this.radius), lookAt(eye, target));
+    device.queue.writeBuffer(this.cameraBuffer, 0, new Float32Array([...this.#matrix, ...eye, 0]));
+
+    const encoder = device.createCommandEncoder({ label: 'frame' });
+    if (this.#shadowsStale) {
+      this.#shadowsStale = false;
+      const pass = encoder.beginRenderPass({
+        label: 'shadows', colorAttachments: [],
+        depthStencilAttachment: { view: this.shadowMap.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' },
+      });
+      pass.setBindGroup(0, this.castGroup);
+      for (const prop of this.props) prop.cast(pass);
+      pass.end();
+    }
+    const pass = encoder.beginRenderPass({
+      label: 'stage',
+      colorAttachments: [{
+        view: this.colour.createView(),
+        resolveTarget: this.context.getCurrentTexture().createView({ format: this.format }),
+        clearValue: [0.74, 0.82, 0.88, 1], loadOp: 'clear', storeOp: 'discard',
+      }],
+      depthStencilAttachment: { view: this.depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
+    });
+    pass.setBindGroup(0, this.drawGroup);
+    pass.setPipeline(this.floor);
+    pass.draw(4);
+    for (const prop of this.props) prop.draw(pass);
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+  }
+
+  #listen() {
+    const { canvas } = this;
+    let last = null;
+    let moved = 0;
+    canvas.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      canvas.setPointerCapture(event.pointerId);
+      last = event;
+      moved = 0;
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== last?.pointerId) return;
+      const [x, y] = [event.clientX - last.clientX, event.clientY - last.clientY];
+      moved += Math.abs(x) + Math.abs(y);
+      last = event;
+      this.turn(-x * 0.008, y * 0.006);
+    });
+    canvas.addEventListener('pointerup', (event) => {
+      if (event.pointerId !== last?.pointerId) return;
+      last = null;
+      if (moved < 5) this.onpick?.(this.#ray(event.offsetX, event.offsetY));
+    });
+    canvas.addEventListener('pointercancel', () => { last = null; });
+    // A plain wheel scrolls the page. Ctrl or a trackpad pinch zooms.
+    canvas.addEventListener('wheel', (event) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      this.zoom(Math.exp(event.deltaY * 0.003));
+    }, { passive: false });
+    const keys = {
+      ArrowLeft: () => this.turn(-0.1, 0), ArrowRight: () => this.turn(0.1, 0),
+      ArrowUp: () => this.turn(0, 0.06), ArrowDown: () => this.turn(0, -0.06),
+      '+': () => this.zoom(0.9), '=': () => this.zoom(0.9), '-': () => this.zoom(1.1),
+    };
+    canvas.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || !keys[event.key]) return;
+      event.preventDefault();
+      keys[event.key]();
+    });
+  }
+
+  /** The ray from the eye through a point of the canvas. */
+  #ray(x, y) {
+    const { target, distance } = this.#camera;
+    const { back, right, up } = this.#axes();
+    const tall = Math.tan(FIELD_OF_VIEW / 2);
+    const { clientWidth, clientHeight } = this.canvas;
+    const across = (2 * x / clientWidth - 1) * tall * clientWidth / clientHeight;
+    const upward = (1 - 2 * y / clientHeight) * tall;
+    return {
+      origin: add(target, scale(back, distance)),
+      direction: unit(add(add(scale(right, across), scale(up, upward)), scale(back, -1))),
+    };
+  }
+}
+
+// Vectors are arrays of three numbers; matrices are sixteen, column by column.
+
+function add(a, b) { return a.map((x, i) => x + b[i]); }
+function subtract(a, b) { return a.map((x, i) => x - b[i]); }
+function scale(a, by) { return a.map((x) => x * by); }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function unit(a) { return scale(a, 1 / Math.hypot(...a)); }
+function cross(a, b) {
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+}
+
+function multiply(a, b) {
+  return a.map((_, i) => {
+    const row = i % 4;
+    const column = i - row;
+    return a[row] * b[column] + a[row + 4] * b[column + 1] + a[row + 8] * b[column + 2] + a[row + 12] * b[column + 3];
+  });
+}
+
+function lookAt(eye, target) {
+  const back = unit(subtract(eye, target));
+  const right = unit(cross([0, 1, 0], back));
+  const up = cross(back, right);
+  return [
+    right[0], up[0], back[0], 0,
+    right[1], up[1], back[1], 0,
+    right[2], up[2], back[2], 0,
+    -dot(right, eye), -dot(up, eye), -dot(back, eye), 1,
+  ];
+}
+
+function perspective(aspect, near, far) {
+  const f = 1 / Math.tan(FIELD_OF_VIEW / 2);
+  return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, far / (near - far), -1, 0, 0, near * far / (near - far), 0];
+}
+
+function orthographic(half, near, far) {
+  return [1 / half, 0, 0, 0, 0, 1 / half, 0, 0, 0, 0, 1 / (near - far), 0, 0, 0, near / (near - far), 1];
+}

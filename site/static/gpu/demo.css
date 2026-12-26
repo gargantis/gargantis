@@ -1,0 +1,95 @@
+/* The demos of GPU primitives. Colours are the theme's. */
+
+.gpu-demo {
+  margin: 1rem 0;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--border-radius);
+}
+
+.gpu-demo-view {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--border-radius) var(--border-radius) 0 0;
+}
+
+.gpu-demo canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.gpu-demo canvas:active {
+  cursor: grabbing;
+}
+
+.gpu-demo-labels button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 0.4rem;
+  border: 0;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 75%);
+  color: #222;
+  font-size: var(--font-size-smallest);
+  cursor: pointer;
+}
+
+.gpu-demo-labels button[aria-pressed="true"] {
+  background: #1d4fb8;
+  color: #fff;
+}
+
+.gpu-demo-status {
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  border-bottom: 1px solid var(--gray-200);
+  font-size: var(--font-size-smaller);
+}
+
+.gpu-demo-problem {
+  margin: 0;
+  padding: 0.75rem;
+  background: var(--gray-100);
+}
+
+.gpu-demo-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0 1rem;
+  padding: 0.25rem 0.75rem 0.75rem;
+  font-size: var(--font-size-smaller);
+}
+
+.gpu-demo fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.gpu-demo legend {
+  padding: 0.5rem 0 0.25rem;
+  font-weight: bold;
+}
+
+.gpu-demo-row {
+  display: grid;
+  grid-template-columns: 7rem 1fr 3.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+}
+
+.gpu-demo-row input,
+.gpu-demo-row select {
+  width: 100%;
+  min-width: 0;
+}
+
+.gpu-demo-row output {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
