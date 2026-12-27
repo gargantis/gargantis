@@ -26,15 +26,29 @@ export async function show(host, device) {
   const seeds = element('div', { className: 'gpu-demo-seeds' });
   stage.view.append(seeds);
   stage.canvas.ariaLabel = 'Trees on a floor ruled in metres. The arrow keys turn the view; plus and minus zoom.';
-  stage.ondraw = () => grove.trees.forEach(({ position }, index) => {
-    const at = stage.project(position);
-    seeds.children[index].hidden = !at;
-    if (at) seeds.children[index].style.translate = `calc(${at[0]}px - 50%) ${at[1] + 6}px`;
-  });
+  stage.ondraw = () => {
+    // The chosen tree's label is placed first, then the others from the front.
+    // One that would cover a label already there steps aside.
+    const placed = [];
+    grove.trees.map(({ position }, index) => ({ tag: seeds.children[index], first: index === grove.chosen, at: stage.project(position) }))
+      .sort((a, b) => b.first - a.first || (b.at?.[1] ?? 0) - (a.at?.[1] ?? 0))
+      .forEach(({ tag, at }) => {
+        tag.hidden = !at;
+        if (!at) return;
+        const [x, y, width, height] = [at[0] - tag.offsetWidth / 2, at[1] + 6, tag.offsetWidth, tag.offsetHeight];
+        tag.style.translate = `${x}px ${y}px`;
+        const crowded = placed.some((other) => Math.abs(x - other.x) < Math.max(width, other.width) && Math.abs(y - other.y) < height);
+        tag.classList.toggle('crowded', crowded);
+        if (!crowded) placed.push({ x, y, width });
+      });
+  };
   stage.onpick = (ray) => {
-    const distances = grove.trees.map((tree) => distanceTo(tree, ray));
-    const nearest = Math.min(...distances);
-    if (nearest < Infinity) choose(distances.indexOf(nearest));
+    // Of the trees whose heart the ray goes through, the nearest. If there is
+    // none, a crown's edge was clicked: whichever middle the ray passes closest to.
+    const passes = grove.trees.map((tree, index) => ({ index, ...passing(tree, ray) })).filter(({ miss }) => miss < 1);
+    const hearts = passes.filter(({ miss }) => miss < 0.65);
+    const [found] = hearts.length ? hearts.sort((a, b) => a.distance - b.distance) : passes.sort((a, b) => a.miss - b.miss);
+    if (found) choose(found.index);
   };
   grove.ongrow = ({ branches, leaves }) => {
     const say = (count, one, more) => `${count.toLocaleString('en')} ${count === 1 ? one : more}`;
@@ -71,7 +85,7 @@ export async function show(host, device) {
     changed();
   });
   const reseed = (trees) => {
-    for (const tree of trees) tree.seed = Math.floor(Math.random() * 10000);
+    for (const tree of trees) tree.seed = Math.floor(Math.random() * 1000);
     showAll();
     changed();
   };
@@ -133,7 +147,7 @@ export async function show(host, device) {
       group('The species all trees share', row('Start from', kind),
         ...[...COUNTS, ...FORM].map(shared), colour('bark', 'Bark'), colour('foliage', 'Leaves'))),
     element('p', { className: 'gpu-demo-note' },
-      'Drag to turn the view. Click a tree or its seed to choose it. The shader is ', link('tree.wgsl', 'tree.wgsl'),
+      'Drag to turn the view. Click a tree or its seed to choose it. The program that grows the trees is ', link('tree.wgsl', 'tree.wgsl'),
       ', and ', link('check.html', 'these checks'), ' test it on your own GPU.'),
   );
   host.classList.add('gpu-demo');
@@ -253,14 +267,16 @@ function corners({ position, angles, dimensions: [width, height, depth] }) {
   });
 }
 
-/** How far along a ray it enters a tree's box, or Infinity if it misses. */
-function distanceTo({ position, angles, dimensions: [width, height, depth] }, { origin, direction }) {
+/** How a ray passes a tree, taken as the ellipsoid that fills its box: how far
+ *  along the ray comes closest to its middle, and how far off that is, from 0 at
+ *  the middle to 1 at the edge. */
+function passing({ position, angles, dimensions: [width, height, depth] }, { origin, direction }) {
+  // In the frame where that ellipsoid is a ball of radius 1 round the origin.
   const [x, y, z, w] = quaternion(angles);
-  const from = rotated(origin.map((o, axis) => o - position[axis]), [-x, -y, -z, w]);
-  const along = rotated(direction, [-x, -y, -z, w]);
-  const walls = [[-width / 2, width / 2], [0, height], [-depth / 2, depth / 2]]
-    .map((pair, axis) => pair.map((wall) => (wall - from[axis]) / along[axis]).sort((a, b) => a - b));
-  const enters = Math.max(...walls.map(([near]) => near));
-  const leaves = Math.min(...walls.map(([, far]) => far));
-  return enters <= leaves && leaves > 0 ? enters : Infinity;
+  const inward = (v) => rotated(v, [-x, -y, -z, w]).map((n, axis) => 2 * n / [width, height, depth][axis]);
+  const from = inward(origin.map((o, axis) => o - position[axis])).map((n, axis) => n - [0, 1, 0][axis]);
+  const along = inward(direction);
+  const distance = -from.reduce((sum, f, axis) => sum + f * along[axis], 0) / Math.hypot(...along) ** 2;
+  const miss = Math.hypot(...from.map((f, axis) => f + distance * along[axis]));
+  return { distance, miss: distance > 0 ? miss : Infinity };
 }

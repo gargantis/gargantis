@@ -46,9 +46,9 @@ export class Stage {
     this.format = navigator.gpu.getPreferredCanvasFormat();
     this.context.configure({ device, format: this.format });
 
-    const uniform = (label) => device.createBuffer({ label, size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    this.cameraBuffer = uniform('camera');
-    this.sunBuffer = uniform('sun');
+    const uniform = (label, size) => device.createBuffer({ label, size, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    this.cameraBuffer = uniform('camera', 80);
+    this.sunBuffer = uniform('sun', 96);
     this.shadowMap = device.createTexture({
       label: 'shadow map', size: [SHADOW_SIZE, SHADOW_SIZE], format: SHADOW_FORMAT,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
@@ -135,7 +135,8 @@ export class Stage {
     this.radius = Math.max(...points.map((p) => Math.hypot(...subtract(p, this.centre)))) * 1.02;
     const eye = add(this.centre, scale(TO_SUN, 2 * this.radius));
     const matrix = multiply(orthographic(this.radius, this.radius, 3 * this.radius), lookAt(eye, this.centre));
-    this.device.queue.writeBuffer(this.sunBuffer, 0, new Float32Array([...matrix, ...TO_SUN, 6 * this.radius]));
+    const [x, , z] = this.centre;
+    this.device.queue.writeBuffer(this.sunBuffer, 0, new Float32Array([...matrix, ...TO_SUN, 6 * this.radius, x, z]));
     this.#shadowsStale = true;
     this.redraw();
   }
@@ -237,27 +238,33 @@ export class Stage {
 
   #listen() {
     const { canvas } = this;
-    let last = null;
+    const down = new Map();  // where each finger, or the mouse, last was
     let moved = 0;
     canvas.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return;
       canvas.setPointerCapture(event.pointerId);
-      last = event;
-      moved = 0;
+      if (!down.size) moved = 0;
+      down.set(event.pointerId, [event.clientX, event.clientY]);
     });
     canvas.addEventListener('pointermove', (event) => {
-      if (event.pointerId !== last?.pointerId) return;
-      const [x, y] = [event.clientX - last.clientX, event.clientY - last.clientY];
+      const from = down.get(event.pointerId);
+      if (!from) return;
+      const to = [event.clientX, event.clientY];
+      const [x, y] = [to[0] - from[0], to[1] - from[1]];
       moved += Math.abs(x) + Math.abs(y);
-      last = event;
-      this.turn(-x * 0.008, y * 0.006);
+      down.set(event.pointerId, to);
+      // One finger turns the view; two zoom it by how far apart they are.
+      const other = [...down].find(([id]) => id !== event.pointerId)?.[1];
+      if (!other) this.turn(-x * 0.008, y * 0.006);
+      else this.zoom(Math.hypot(from[0] - other[0], from[1] - other[1]) / Math.max(Math.hypot(to[0] - other[0], to[1] - other[1]), 1));
     });
     canvas.addEventListener('pointerup', (event) => {
-      if (event.pointerId !== last?.pointerId) return;
-      last = null;
-      if (moved < 5) this.onpick(this.#ray(event.offsetX, event.offsetY));
+      if (down.delete(event.pointerId) && !down.size && moved < 5) this.onpick(this.#ray(event.offsetX, event.offsetY));
     });
-    canvas.addEventListener('pointercancel', () => { last = null; });
+    canvas.addEventListener('pointercancel', (event) => down.delete(event.pointerId));
+    canvas.addEventListener('touchstart', (event) => {
+      if (event.touches.length > 1) event.preventDefault();  // or the browser scrolls instead
+    }, { passive: false });
     // A plain wheel scrolls the page. Ctrl or a trackpad pinch zooms.
     canvas.addEventListener('wheel', (event) => {
       if (!event.ctrlKey && !event.metaKey) return;

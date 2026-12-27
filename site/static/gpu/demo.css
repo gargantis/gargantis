@@ -1,6 +1,10 @@
 /* The demos of GPU primitives. Colours are the theme's. */
 
 .gpu-demo {
+  /* The picture is half as tall as it is wide, and on any screen leaves room
+     for some of the controls below it. */
+  --picture-height: clamp(min(15rem, 60vh), 50cqw, 60vh);
+  container-type: inline-size;
   margin: 1rem 0;
   border: 1px solid var(--gray-200);
   border-radius: var(--border-radius);
@@ -18,8 +22,7 @@
 .gpu-demo canvas {
   display: block;
   width: 100%;
-  min-height: 15rem;
-  aspect-ratio: 2;
+  height: var(--picture-height);
   cursor: grab;
   touch-action: pan-y;
 }
@@ -46,6 +49,12 @@
   color: #fff;
 }
 
+/* A label with no room of its own shows only when the Tab key reaches it. */
+.gpu-demo-seeds .crowded:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .gpu-demo-zoom {
   position: absolute;
   top: 0.5rem;
@@ -60,7 +69,16 @@
   font-size: var(--font-size-smaller);
 }
 
+/* A note keeps its line before it has anything to say, so nothing jumps. */
+.gpu-demo-note:empty::before {
+  content: '\200b';
+}
+
+/* A problem shows over the picture, so that it is seen from any of the controls. */
 .gpu-demo-problem {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   margin: 0;
   padding: 0.75rem;
   background: var(--gray-100);
@@ -113,7 +131,7 @@
 
 /* A control reached with the Tab key comes to rest below the picture, not behind it. */
 .gpu-demo fieldset * {
-  scroll-margin-top: 24rem;
+  scroll-margin-top: calc(var(--picture-height) + 1rem);
 }
 
 .gpu-demo-row output {

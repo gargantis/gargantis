@@ -7,9 +7,16 @@ import { openDevice } from './device.mjs';
 
 let opened;
 
-const styled = new Promise((resolve) => {
-  document.head.append(element('link', { rel: 'stylesheet', href: new URL('demo.css', import.meta.url), onload: resolve, onerror: resolve }));
+const styled = new Promise((resolve, reject) => {
+  const onerror = () => reject(new Error('Could not load demo.css.'));
+  document.head.append(element('link', { rel: 'stylesheet', href: new URL('demo.css', import.meta.url), onload: resolve, onerror }));
 });
+
+// Whether the reader has moved about the page yet.
+let settledIn = false;
+for (const type of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
+  addEventListener(type, () => { settledIn = true; }, { once: true, passive: true });
+}
 
 // A demo starts when it comes near the screen.
 const nearby = new IntersectionObserver((entries) => {
@@ -32,6 +39,10 @@ async function start(host) {
     const { show } = await import(`./${host.dataset.gpuPrimitive}-demo.mjs`);
     await styled;
     await show(host, device);
+    // The demo is taller than what stood in for it, so take a reader who came by
+    // a link to a later section there again.
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (target && !settledIn && host.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) target.scrollIntoView({ behavior: 'instant' });
   } catch (error) {
     report(error.message);
     console.error(error);

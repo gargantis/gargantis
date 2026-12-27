@@ -10,6 +10,7 @@ struct Sun {
   clip_from_world: mat4x4f,  // of the shadow map
   toward: vec3f,             // the direction to the sun
   floor_radius: f32,         // how far out the floor is drawn
+  floor_centre: vec2f,       // its x and z
 }
 
 // The view is the camera's, or the sun's while the shadow map is drawn.
@@ -61,7 +62,8 @@ struct FloorPoint {
 @vertex
 fn floor_vertex(@builtin(vertex_index) vertex: u32) -> FloorPoint {
   let corner = vec2f(f32(vertex & 1u), f32(vertex >> 1u)) * 2.0 - 1.0;
-  let world = vec3f(corner.x, 0.0, corner.y) * sun.floor_radius;
+  let at = sun.floor_centre + sun.floor_radius * corner;
+  let world = vec3f(at.x, 0.0, at.y);
   return FloorPoint(view.clip_from_world * vec4f(world, 1.0), world);
 }
 
@@ -70,7 +72,7 @@ fn floor_fragment(point: FloorPoint) -> @location(0) vec4f {
   let rules = max(0.25 * rule(point.world.xz), 0.6 * rule(point.world.xz / 5.0));
   let albedo = mix(vec3f(0.2, 0.21, 0.18), vec3f(0.13, 0.14, 0.12), rules);
   let light = SUNLIGHT * sun.toward.y * sunlit(point.world) + ambient(vec3f(0.0, 1.0, 0.0));
-  let distance_out = length(point.world.xz) / sun.floor_radius;
+  let distance_out = distance(point.world.xz, sun.floor_centre) / sun.floor_radius;
   return mix(exposed(albedo * light), vec4f(BACKDROP, 1.0), smoothstep(0.35, 1.0, distance_out));
 }
 
