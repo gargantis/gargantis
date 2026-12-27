@@ -80,7 +80,7 @@ export const SPECIES = {
 };
 
 /** What the vertex shaders draw for each branch and leaf, for the indirect draws. */
-export const BRANCH_VERTICES = 146;
+export const BRANCH_VERTICES = 158;
 export const LEAF_VERTICES = 10;
 
 const TREE_BYTES = 48;
@@ -90,7 +90,7 @@ const LEAF_BYTES = 48;
 const PARTS_PER_GROUP = 64;
 
 /** The least and the most branches of a kind that a seed may pick. */
-function range(species, kind) {
+export function range(species, kind) {
   const stray = species[kind] * species.vary_branch_count / 2;
   return [Math.round(species[kind] - stray), Math.round(species[kind] + stray)];
 }

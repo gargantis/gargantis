@@ -2,15 +2,11 @@
 // hand. check.html runs these, all at once. A check throws when it fails and may
 // return a line about what it measured.
 
-import { COUNTS, COUNT_VARIATION, FORM, SPECIES, TreeGrower, VARIATION, largest } from './tree.mjs';
+import { COUNTS, COUNT_VARIATION, FORM, SPECIES, TreeGrower, VARIATION, largest, range } from './tree.mjs';
 
 const UPRIGHT = [0, 0, 0, 1];
 const SAPLING = { ...SPECIES.Oak, boughs: 12, twigs: 6, leaves: 4 };
 const VARIATIONS = [COUNT_VARIATION, ...VARIATION].map(({ name }) => name);
-
-/** Counted once on Chromium's software GPU. Only integers decide them, so every
- *  other GPU must agree. */
-const EXPECTED_BRANCHES = '13838 24338 13718 14221 14221';
 
 export async function createChecks(device) {
   // Reading back from a GPU is mostly waiting, so a few trees grow side by side,
@@ -67,14 +63,15 @@ export async function createChecks(device) {
 
     ['Each variation changes what it names, and those of the leaves change no branch', async () => {
       const numbers = ['number of boughs', 'numbers of twigs'];
-      const branches = [...numbers, 'places of boughs', 'places of twigs', 'sizes of boughs', 'sizes of twigs'];
-      const poses = ['places of leaves', 'angles of leaves', 'twists of leaves'];
+      const places = ['lean of the trunk', 'starts of boughs', 'headings of boughs', 'starts of twigs', 'angles of twigs', 'turns of twigs'];
+      const sizes = ['thickness of the trunk', 'lengths of boughs', 'thicknesses of boughs', 'lengths of twigs', 'thicknesses of twigs'];
+      const poses = ['starts of leaves', 'angles of leaves', 'turns of leaves', 'twists of leaves'];
       const promised = {
         vary_branch_count: { changes: numbers, leaves: [] },
-        vary_branch_place: { changes: ['places of boughs', 'places of twigs'], leaves: numbers },
-        vary_branch_size: { changes: ['sizes of boughs', 'sizes of twigs'], leaves: [...numbers, 'places of boughs', 'places of twigs'] },
-        vary_leaf_size: { changes: ['sizes of leaves'], leaves: [...branches, ...poses] },
-        vary_leaf_pose: { changes: poses, leaves: [...branches, 'sizes of leaves'] },
+        vary_branch_place: { changes: places, leaves: numbers },
+        vary_branch_size: { changes: sizes, leaves: [...numbers, ...places] },
+        vary_leaf_size: { changes: ['lengths of leaves'], leaves: [...numbers, ...places, ...sizes, ...poses] },
+        vary_leaf_pose: { changes: poses, leaves: [...numbers, ...places, ...sizes, 'lengths of leaves'] },
       };
       const before = traits(await grow(varied(SAPLING), 5));
       await all(Object.entries(promised), async ([name, { changes, leaves }]) => {
@@ -134,16 +131,21 @@ export async function createChecks(device) {
       return shares;
     })).join(', ')],
 
-    ['Boughs start on the trunk, twigs on their bough, leaves on a twig', async () => {
+    ['Boughs start on the trunk, twigs on their bough, leaves on their twig', async () => {
       await all(Object.values(SPECIES), async (species) => {
         const tree = await grow({ ...species, boughs: 8, twigs: 5, leaves: 4 }, 3);
-        const [, boughs] = inOrder(tree);
+        const [trunk, boughs] = inOrder(tree);
         const twigs = boughs.flatMap((bough) => bough.twigs);
-        expect(twigs.length && tree.leaves.length === 4 * twigs.length, `${boughs.length} boughs, ${twigs.length} twigs, ${tree.leaves.length} leaves`);
+        const leaves = twigs.flatMap((twig) => twig.leaves);
+        expect(leaves.length && 1 + boughs.length + twigs.length === tree.branches.length && leaves.length === tree.leaves.length,
+          `of ${tree.branches.length} branches and ${tree.leaves.length} leaves, only a trunk, ${boughs.length} boughs, ${twigs.length} twigs and ${leaves.length} leaves are in place`);
         for (const bough of boughs) {
-          for (const { start } of bough.twigs) expect(nearest(start, bough).away < 1e-3, `a twig starts at ${start}, off its bough`);
+          expect(nearest(bough.start, trunk).away < 1e-3, `a bough starts at ${bough.start}, off the trunk`);
+          for (const twig of bough.twigs) {
+            expect(nearest(twig.start, bough).away < 1e-3, `a twig starts at ${twig.start}, off its bough`);
+            for (const { base } of twig.leaves) expect(nearest(base, twig).away < 1e-3, `a leaf starts at ${base}, off its twig`);
+          }
         }
-        for (const { base } of tree.leaves) expect(min(twigs.map((twig) => nearest(base, twig).away)) < 1e-3, `a leaf starts at ${base}, off every twig`);
       });
     }],
 
@@ -182,11 +184,15 @@ export async function createChecks(device) {
       return `up to ${most.leaves.toLocaleString('en')} leaves a tree`;
     }],
 
-    ['Every GPU picks the same numbers', async () => {
+    ['The numbers of branches and leaves are the ones that whole-number arithmetic gives', async () => {
       const seeds = upTo(20, (i) => ((i + 1) * 0x01234567) >>> 0);
-      const totals = await all(Object.values(SPECIES), async (species) =>
-        (await all(seeds, async (seed) => (await grow(species, seed)).branches.length)).reduce((a, b) => a + b));
-      expect(totals.join(' ') === EXPECTED_BRANCHES, `20 trees of each species have ${totals.join(', ')} branches`);
+      await all(Object.values(SPECIES), (species) => all(seeds, async (seed) => {
+        const { branches, leaves } = await grow(species, seed);
+        const twigs = twigsPicked(species, seed);
+        const all = twigs.reduce((a, b) => a + b);
+        const [said, expected] = [[branches.length, leaves.length], [1 + twigs.length + all, all * species.leaves]].map((pair) => pair.join(' and '));
+        expect(said === expected, `seed ${seed} grew ${said}, not ${expected}`);
+      }));
     }],
   ];
 }
@@ -196,49 +202,88 @@ function varied(species, variations = {}) {
   return { ...species, ...Object.fromEntries(VARIATIONS.map((name) => [name, 0])), ...variations };
 }
 
-// Trees as they are read back: in whatever order the GPU finished their parts,
-// but every bough has its twigs behind it. A part's tint comes from its place in
-// the tree, so it tells which part of one tree is which part of another.
+// Trees as they are read back: in whatever order the GPU finished their parts.
+// A part's tint comes from its place in the tree alone, so it tells which part it
+// is. What follows is child(), draw() and pick() of tree.wgsl once more.
+
+function scramble(n) {
+  let x = n;
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+function child(key, n) {
+  return scramble(key ^ Math.imul(n, 0x9e3779b9));
+}
+
+function tintOf(place) {
+  return (child(place, 1006) >>> 8) / 2 ** 24;
+}
+
+/** How many twigs each bough of a tree has, by the arithmetic of pick(). */
+function twigsPicked(species, seed) {
+  const pick = ([least, most], key) => least + (((child(key, 1000) >>> 16) * (most - least + 1)) >>> 16);
+  const key = scramble(seed);
+  return upTo(pick(range(species, 'boughs'), key), (n) => pick(range(species, 'twigs'), child(key, n + 1)));
+}
 
 function isTrunk({ start }) {
   return start.every((x) => x === 0);
 }
 
-/** The trunk, and the boughs in the order of their tints, each with its twigs.
- *  A bough is what starts on the trunk, whose height grows evenly along it. */
-function inOrder({ branches }) {
-  const trunk = branches.find(isTrunk);
-  const boughs = [];
-  for (const branch of branches) {
-    if (branch === trunk) continue;
-    const onTrunk = pointOn(trunk, branch.start[1] / trunk.end[1]);
-    if (Math.hypot(...subtract(branch.start, onTrunk)) < 1e-3) boughs.push({ ...branch, twigs: [] });
-    else {
-      expect(boughs.length, `the first bough starts at ${branch.start}, off the trunk`);
-      boughs.at(-1).twigs.push(branch);
-    }
-  }
-  return [trunk, boughs.sort((a, b) => a.tint - b.tint)];
+/** The trunk, and the boughs in order, each with its twigs and their leaves. */
+function inOrder({ branches, leaves }) {
+  const [branchOf, leafOf] = [branches, leaves].map((parts) => new Map(parts.map((part) => [part.tint, part])));
+  const run = (parts, placeOf, more = () => ({})) => {
+    const found = [];
+    for (let n = 0; parts.has(tintOf(placeOf(n))); n++) found.push({ ...parts.get(tintOf(placeOf(n))), ...more(placeOf(n)) });
+    return found;
+  };
+  const leavesOf = (twig) => ({ leaves: run(leafOf, (n) => child(twig, n)) });
+  const twigsOf = (bough) => ({ twigs: run(branchOf, (n) => child(bough, n), leavesOf) });
+  return [branches.find(isTrunk), run(branchOf, (n) => n + 1, twigsOf)];
 }
 
-/** What a seed may vary, as numbers: a twig's against its bough. */
+/** What a seed may vary, as numbers. A part is measured against the branch it
+ *  grows on, so that a change in one trait does not show in another. */
 function traits(tree) {
   const [trunk, boughs] = inOrder(tree);
-  const leaves = tree.leaves.toSorted((a, b) => a.tint - b.tint);
-  const ofBoughs = (measure) => boughs.flatMap(measure);
-  const ofTwigs = (measure) => boughs.flatMap((bough) => bough.twigs.flatMap((twig) => measure(twig, bough, nearest(twig.start, bough).share)));
+  const twigs = boughs.flatMap((bough) => bough.twigs.map((twig) =>
+    ({ ...twig, bough, ...standing(twig.start, unit(subtract(twig.bend, twig.start)), bough) })));
+  const leaves = twigs.flatMap((twig) => twig.leaves.map((leaf) => ({ ...leaf, ...standing(leaf.base, leaf.axis, twig) })));
+  const span = ({ start, end }) => Math.hypot(...subtract(end, start));
   return {
     'number of boughs': [boughs.length],
-    'numbers of twigs': ofBoughs(({ twigs }) => twigs.length),
-    'places of boughs': ofBoughs(({ start, end }) => [...start, ...unit(subtract(end, start))]),
-    'places of twigs': ofTwigs(({ start, bend }, bough, share) => [share, dot(unit(subtract(bend, start)), directionAt(bough, share))]),
-    'sizes of boughs': ofBoughs(({ start, end, startRadius }) => [Math.hypot(...subtract(end, start)), startRadius / trunk.startRadius]),
-    'sizes of twigs': ofTwigs(({ startRadius }, bough, share) => startRadius / (bough.startRadius + share * (bough.endRadius - bough.startRadius))),
-    'places of leaves': leaves.flatMap(({ base }) => base),
-    'angles of leaves': leaves.flatMap(({ axis }) => axis),
-    'twists of leaves': leaves.flatMap(({ normal }) => normal),
-    'sizes of leaves': leaves.map(({ length }) => 100 * length),  // cm, to weigh as much as the rest
+    'numbers of twigs': boughs.map((bough) => bough.twigs.length),
+    'lean of the trunk': trunk.end,
+    'starts of boughs': boughs.flatMap(({ start }) => start),
+    'headings of boughs': boughs.flatMap(({ start, end }) => unit(subtract(end, start))),
+    'starts of twigs': twigs.map(({ share }) => share),
+    'angles of twigs': twigs.map(({ angle }) => angle),
+    'turns of twigs': twigs.map(({ turn }) => turn),
+    'thickness of the trunk': [100 * trunk.startRadius],  // in cm, as leaves are, to weigh as much as the rest
+    'lengths of boughs': boughs.map(span),
+    'thicknesses of boughs': boughs.map(({ startRadius }) => startRadius / trunk.startRadius),
+    'lengths of twigs': twigs.map((twig) => span(twig) / span(twig.bough)),
+    'thicknesses of twigs': twigs.map(({ startRadius, bough, share }) => startRadius / (bough.startRadius + share * (bough.endRadius - bough.startRadius))),
+    'starts of leaves': leaves.map(({ share }) => share),
+    'angles of leaves': leaves.map(({ angle }) => angle),
+    'turns of leaves': leaves.map(({ turn }) => turn),
+    'twists of leaves': leaves.map(({ axis, normal }) => dot(normal, unit([-axis[2], 0, axis[0]]))),
+    'lengths of leaves': leaves.map(({ length }) => 100 * length),
   };
+}
+
+/** How a part stands on a branch: how far along it starts, and the cosines of
+ *  its angle to it and of its turn round it, from where beside() of tree.wgsl
+ *  puts turn 0. */
+function standing(start, direction, branch) {
+  const { share } = nearest(start, branch);
+  const axis = directionAt(branch, share);
+  const angle = dot(direction, axis);
+  const beside = [1 - axis[0] ** 2 / (1 + axis[1]), -axis[0], -axis[0] * axis[2] / (1 + axis[1])];
+  return { share, angle, turn: dot(direction, beside) / Math.sqrt(1 - angle ** 2) };
 }
 
 /** Everything about a tree as numbers, after undoing what was done to its

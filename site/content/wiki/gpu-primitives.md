@@ -99,7 +99,7 @@ then make a tube of every branch and a blade of every leaf, and no vertex is eve
 stored.
 
 The first oak in the demo grows from 48 bytes, which hold its four arguments, to
-739 branches and 11,024 leaves, which fill 565 kB. The species adds 128 bytes
+530 branches and 7,904 leaves, which fill 405 kB. The species adds 128 bytes
 however many trees share it.
 
 The seed is not the start of a sequence that the function works through. Each

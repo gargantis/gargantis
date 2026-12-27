@@ -141,6 +141,7 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
 
   // A bough's tip comes first, on the outline of the crown, so the crown keeps
   // its shape wherever the seed puts the boughs. The last bough tops the crown.
+  // Where the outline narrows it closes in on the trunk, so the crown leans too.
   let bough_key = child(key, part);
   let place = species.vary_branch_place;
   let crown_low = clamp(species.crown_base * height, low.y, 0.9 * high.y);
@@ -148,13 +149,16 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
   let up = (f32(part) - lower) / f32(bough_count);
   let turn = f32(part) * GOLDEN_TURN + place * (draw(key, FIRST_TURN) + 0.12 * spread(bough_key, TURN));
   let twigs_reach = 0.25 * species.twig_length / (1.0 + abs(species.twig_droop));
-  let out = crown_reach(up) / (1.0 + twigs_reach) * high * heading(turn);
-  let tip = vec3f(out.x, mix(crown_low, high.y, up), out.z);
+  let tip_height = mix(crown_low, high.y, up);
+  let trunk_there = point_on(trunk, min(tip_height / top.y, 1.0));
+  let stem = vec3f(trunk_there.x, 0.0, trunk_there.z);
+  let out = crown_reach(up) / (1.0 + twigs_reach) * (high * heading(turn) - stem);
+  let tip = stem + out + vec3f(0.0, tip_height, 0.0);
 
   // The rise says how far below its tip the bough leaves the trunk. Boughs that
   // would leave above the trunk's end leave it a little below the end instead,
   // each at a height of its own.
-  let rise = radians(species.bough_rise + 15.0 * place * spread(bough_key, ANGLE));
+  let rise = radians(min(species.bough_rise + 15.0 * place * spread(bough_key, ANGLE), 85.0));
   let wanted = tip.y - length(out) * tan(rise);
   let excess = clamp(wanted - top.y, 0.0, 0.35 * top.y);
   let leaves_at = min(wanted, top.y) - excess * fract(f32(part) * GOLDEN_TURN);
@@ -348,9 +352,10 @@ fn spread(key: u32, decision: u32) -> f32 {
 }
 
 /// A whole number from range.x to range.y, chosen without floating point so that
-/// every GPU chooses the same one.
+/// every GPU chooses the same one. The key stands for a share of the range, so
+/// a range that ends one higher moves the choice by one at most.
 fn pick(range: vec2u, key: u32) -> u32 {
-  return range.x + child(key, COUNT) % (range.y - range.x + 1u);
+  return range.x + (((child(key, COUNT) >> 16u) * (range.y - range.x + 1u)) >> 16u);
 }
 
 /// Scramble a number so that near neighbours come out unrelated. This is
