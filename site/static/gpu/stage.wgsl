@@ -22,7 +22,7 @@ const SUNLIGHT = vec3f(1.8, 1.68, 1.44);
 const SKYLIGHT = vec3f(0.78, 0.86, 0.98);
 const FLOORLIGHT = vec3f(0.46, 0.46, 0.4);
 
-/// The colour behind everything, which the floor fades into.
+/// The colour behind everything, which the floor fades into, as shown on screen.
 const BACKDROP = vec3f(0.74, 0.82, 0.88);
 
 /// How much of the sun a point sees, from 0 to 1, softened over a few texels.
@@ -40,9 +40,12 @@ fn sunlit(world: vec3f) -> f32 {
 }
 
 /// The colour on screen for an amount of light: bright light fades to white
-/// where it would otherwise be cut off.
+/// where it would otherwise be cut off. It is encoded for the screen here and not
+/// by an sRGB texture, which Chromium's software GPU gets wrong when it
+/// resolves samples.
 fn exposed(light: vec3f) -> vec4f {
-  return vec4f(1.0 - exp(-1.35 * light), 1.0);
+  let shown = 1.0 - exp(-light);
+  return vec4f(select(1.055 * pow(shown, vec3f(1.0 / 2.4)) - 0.055, 12.92 * shown, shown < vec3f(0.0031308)), 1.0);
 }
 
 /// Light from the sky above and the floor below, for a surface facing this way.
@@ -65,7 +68,7 @@ fn floor_vertex(@builtin(vertex_index) vertex: u32) -> FloorPoint {
 @fragment
 fn floor_fragment(point: FloorPoint) -> @location(0) vec4f {
   let rules = max(0.25 * rule(point.world.xz), 0.6 * rule(point.world.xz / 5.0));
-  let albedo = mix(vec3f(0.42, 0.44, 0.38), vec3f(0.3, 0.32, 0.28), rules);
+  let albedo = mix(vec3f(0.2, 0.21, 0.18), vec3f(0.13, 0.14, 0.12), rules);
   let light = SUNLIGHT * sun.toward.y * sunlit(point.world) + ambient(vec3f(0.0, 1.0, 0.0));
   let distance_out = length(point.world.xz) / sun.floor_radius;
   return mix(exposed(albedo * light), vec4f(BACKDROP, 1.0), smoothstep(0.35, 1.0, distance_out));

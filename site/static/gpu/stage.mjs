@@ -43,9 +43,8 @@ export class Stage {
         button('+', () => this.zoom(1 / 1.2), 'Zoom in'),
         button('Fit', () => this.fit(), 'Show everything')));
     this.context = this.canvas.getContext('webgpu');
-    const format = navigator.gpu.getPreferredCanvasFormat();
-    this.format = `${format}-srgb`;
-    this.context.configure({ device, format, viewFormats: [this.format] });
+    this.format = navigator.gpu.getPreferredCanvasFormat();
+    this.context.configure({ device, format: this.format });
 
     const uniform = (label) => device.createBuffer({ label, size: 80, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
     this.cameraBuffer = uniform('camera');
@@ -223,7 +222,7 @@ export class Stage {
       label: 'stage',
       colorAttachments: [{
         view: this.colour.createView(),
-        resolveTarget: this.context.getCurrentTexture().createView({ format: this.format }),
+        resolveTarget: this.context.getCurrentTexture().createView(),
         clearValue: [0.74, 0.82, 0.88, 1], loadOp: 'clear', storeOp: 'discard',
       }],
       depthStencilAttachment: { view: this.depth.createView(), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },

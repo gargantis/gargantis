@@ -107,5 +107,5 @@ fn box_vertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) insta
 
 @fragment
 fn box_fragment() -> @location(0) vec4f {
-  return vec4f(0.02, 0.16, 0.62, 1.0);
+  return vec4f(0.11, 0.31, 0.72, 1.0);
 }
