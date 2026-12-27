@@ -62,7 +62,7 @@ fn leaf_vertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
     (along * unit(leaf.axis - curl * leaf.normal) + side * half_width * across);
   out.clip = view.clip_from_world * vec4f(out.world, 1.0);
   out.normal = unit(leaf.normal + 2.0 * curl * leaf.axis + 0.35 * side * across);
-  out.colour = drawn.foliage.rgb * mix(vec3f(0.75, 0.8, 0.7), vec3f(1.3, 1.2, 1.1), leaf.tint);
+  out.colour = drawn.foliage.rgb * mix(vec3f(0.75, 0.8, 0.75), vec3f(1.25, 1.15, 1.0), leaf.tint);
   out.openness = mix(0.45, 1.0, leaf.openness * leaf.openness);
   return out;
 }
@@ -71,7 +71,7 @@ fn leaf_vertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
 fn branch_fragment(surface: Surface) -> @location(0) vec4f {
   let normal = normalize(surface.normal);
   let direct = max(dot(normal, sun.toward), 0.0) * sunlit(surface.world);
-  return vec4f(surface.colour * (SUNLIGHT * direct + ambient(normal) * surface.openness), 1.0);
+  return exposed(surface.colour * (SUNLIGHT * direct + ambient(normal) * surface.openness));
 }
 
 /// A leaf is thin: the face away from the sun glows with what comes through.
@@ -82,7 +82,7 @@ fn leaf_fragment(surface: Surface) -> @location(0) vec4f {
   let facing = dot(normal, sun.toward);
   let through = vec3f(1.1, 1.15, 0.45) * max(-facing, 0.0) * 0.7;
   let direct = (max(facing, 0.0) + through) * sunlit(surface.world);
-  return vec4f(surface.colour * (SUNLIGHT * direct + ambient(normal) * surface.openness), 1.0);
+  return exposed(surface.colour * (SUNLIGHT * direct + ambient(normal) * surface.openness));
 }
 
 struct Edge {

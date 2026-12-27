@@ -6,8 +6,11 @@
   border-radius: var(--border-radius);
 }
 
+/* The picture stays in sight while its controls scroll past. */
 .gpu-demo-view {
-  position: relative;
+  position: sticky;
+  top: 0;
+  z-index: 1;
   overflow: hidden;
   border-radius: var(--border-radius) var(--border-radius) 0 0;
 }
@@ -15,7 +18,8 @@
 .gpu-demo canvas {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  min-height: 15rem;
+  aspect-ratio: 2;
   cursor: grab;
   touch-action: pan-y;
 }
@@ -24,7 +28,7 @@
   cursor: grabbing;
 }
 
-.gpu-demo-labels button {
+.gpu-demo-seeds button {
   position: absolute;
   top: 0;
   left: 0;
@@ -37,15 +41,22 @@
   cursor: pointer;
 }
 
-.gpu-demo-labels button[aria-pressed="true"] {
+.gpu-demo-seeds button[aria-pressed="true"] {
   background: #1d4fb8;
   color: #fff;
 }
 
-.gpu-demo-status {
+.gpu-demo-zoom {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  gap: 0.25rem;
+}
+
+.gpu-demo-note {
   margin: 0;
   padding: 0.4rem 0.75rem;
-  border-bottom: 1px solid var(--gray-200);
   font-size: var(--font-size-smaller);
 }
 
@@ -55,19 +66,30 @@
   background: var(--gray-100);
 }
 
-.gpu-demo-controls {
+/* The last group has the most to set, so it takes the full width and has
+   columns of its own, which line up with those above. */
+.gpu-demo-controls,
+.gpu-demo fieldset:last-child {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 0 1rem;
-  padding: 0.25rem 0.75rem 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0 1.5rem;
+}
+
+.gpu-demo-controls {
+  padding: 0 0.75rem;
+  border-block: 1px solid var(--gray-200);
   font-size: var(--font-size-smaller);
 }
 
 .gpu-demo fieldset {
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: 0 0 0.75rem;
   border: 0;
+}
+
+.gpu-demo fieldset:last-child {
+  grid-column: 1 / -1;
 }
 
 .gpu-demo legend {
@@ -77,7 +99,7 @@
 
 .gpu-demo-row {
   display: grid;
-  grid-template-columns: 7rem 1fr 3.5rem;
+  grid-template-columns: 7.5rem 1fr 3.5rem;
   align-items: center;
   gap: 0.5rem;
   min-height: 1.75rem;

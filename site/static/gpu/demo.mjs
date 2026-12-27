@@ -6,7 +6,9 @@ import { element } from './controls.mjs';
 
 let opened;
 
-document.head.append(element('link', { rel: 'stylesheet', href: new URL('demo.css', import.meta.url) }));
+const styled = new Promise((resolve) => {
+  document.head.append(element('link', { rel: 'stylesheet', href: new URL('demo.css', import.meta.url), onload: resolve, onerror: resolve }));
+});
 
 // A demo starts when it comes near the screen.
 const nearby = new IntersectionObserver((entries) => {
@@ -27,6 +29,7 @@ async function start(host) {
     device.lost.then(({ message }) => report(`The graphics processor stopped answering, so the demo has too. Reload the page to start it again. (${message})`));
     device.addEventListener('uncapturederror', ({ error }) => report(`The demo has a bug: ${error.message}`), { once: true });
     const { show } = await import(`./${host.dataset.gpuPrimitive}-demo.mjs`);
+    await styled;
     await show(host, device);
   } catch (error) {
     report(error.message);

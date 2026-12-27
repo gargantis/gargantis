@@ -63,6 +63,8 @@ The network as a whole — the universe of all interconnected worlds — is the
 - [Transform](transform.md) — position, rotation, scale
 - [Mesh](mesh.md) — surfaces as triangles
 - [Vertex](vertex.md) — points and their attributes
+- [GPU Primitives](gpu-primitives.md) — geometry grown on the GPU from a few
+  numbers, with a live demo
 - [Bounding Volume Hierarchy](bounding-volume-hierarchy.md) — subscribing to what you can see
 - [Game Loop](game-loop.md) — the per-realm simulation step
 - [Persona](persona.md) — how a user is represented, and travels

@@ -39,6 +39,12 @@ fn sunlit(world: vec3f) -> f32 {
   return light / 9.0;
 }
 
+/// The colour on screen for an amount of light: bright light fades to white
+/// where it would otherwise be cut off.
+fn exposed(light: vec3f) -> vec4f {
+  return vec4f(1.0 - exp(-1.35 * light), 1.0);
+}
+
 /// Light from the sky above and the floor below, for a surface facing this way.
 fn ambient(normal: vec3f) -> vec3f {
   return mix(FLOORLIGHT, SKYLIGHT, 0.5 + 0.5 * normal.y);
@@ -59,10 +65,10 @@ fn floor_vertex(@builtin(vertex_index) vertex: u32) -> FloorPoint {
 @fragment
 fn floor_fragment(point: FloorPoint) -> @location(0) vec4f {
   let rules = max(0.25 * rule(point.world.xz), 0.6 * rule(point.world.xz / 5.0));
-  let albedo = mix(vec3f(0.31, 0.33, 0.28), vec3f(0.22, 0.24, 0.21), rules);
+  let albedo = mix(vec3f(0.42, 0.44, 0.38), vec3f(0.3, 0.32, 0.28), rules);
   let light = SUNLIGHT * sun.toward.y * sunlit(point.world) + ambient(vec3f(0.0, 1.0, 0.0));
   let distance_out = length(point.world.xz) / sun.floor_radius;
-  return vec4f(mix(albedo * light, BACKDROP, smoothstep(0.35, 1.0, distance_out)), 1.0);
+  return mix(exposed(albedo * light), vec4f(BACKDROP, 1.0), smoothstep(0.35, 1.0, distance_out));
 }
 
 /// Lines a pixel wide wherever either coordinate is whole, gone where they

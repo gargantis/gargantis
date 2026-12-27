@@ -1,6 +1,8 @@
 // The stage a primitive is shown on: a camera that turns round it, a sun with a
 // shadow map, and a floor ruled in metres. It draws only when asked to.
 
+import { button, element } from './controls.mjs';
+
 const SAMPLES = 4;
 const DEPTH_FORMAT = 'depth24plus';
 const SHADOW_FORMAT = 'depth32float';
@@ -9,15 +11,22 @@ const FIELD_OF_VIEW = 0.6;  // radians, from top to bottom
 const TO_SUN = unit([0.55, 0.75, 0.42]);
 
 export class Stage {
-  /** What stands on the stage: { cast(pass), draw(pass) } for each. */
+  /** What stands on the stage. Before a frame, each prop's prepare() is called;
+   *  then cast(pass) draws it into the shadow map and draw(pass) onto the stage. */
   props = [];
 
-  #camera = { yaw: 0.35, pitch: 0.22, distance: 10, target: [0, 0, 0] };
+  /** Called after each frame, and with the ray under the pointer after a click. */
+  ondraw = () => {};
+  onpick = () => {};
+
+  #camera = { yaw: 0.12, pitch: 0.24, distance: 10, target: [0, 0, 0] };
+  #zoomed = false;  // by hand, since the last fit()
   #pending = false;
   #shadowsStale = true;
+  #matrix = new Array(16).fill(0);
 
-  static async create(device, canvas, source) {
-    const stage = new Stage(device, canvas);
+  static async create(device, source) {
+    const stage = new Stage(device);
     const module = device.createShaderModule({ label: 'stage', code: source });
     stage.floor = await stage.pipeline('floor', module, {
       vertex: 'floor_vertex', fragment: 'floor_fragment', topology: 'triangle-strip', groups: [], behind: true,
@@ -25,10 +34,15 @@ export class Stage {
     return stage;
   }
 
-  constructor(device, canvas) {
+  constructor(device) {
     this.device = device;
-    this.canvas = canvas;
-    this.context = canvas.getContext('webgpu');
+    this.canvas = element('canvas', { tabIndex: 0 });
+    this.view = element('div', { className: 'gpu-demo-view' }, this.canvas,
+      element('div', { className: 'gpu-demo-zoom' },
+        button('−', () => this.zoom(1.2), 'Zoom out'),
+        button('+', () => this.zoom(1 / 1.2), 'Zoom in'),
+        button('Fit', () => this.fit(), 'Show everything')));
+    this.context = this.canvas.getContext('webgpu');
     const format = navigator.gpu.getPreferredCanvasFormat();
     this.format = `${format}-srgb`;
     this.context.configure({ device, format, viewFormats: [this.format] });
@@ -70,7 +84,7 @@ export class Stage {
     });
 
     this.#listen();
-    new ResizeObserver(() => this.redraw()).observe(canvas);
+    new ResizeObserver(() => (this.#zoomed ? this.redraw() : this.fit())).observe(this.canvas);
   }
 
   /** A pipeline that draws on the stage or, without a fragment shader, into the
@@ -93,12 +107,14 @@ export class Stage {
     });
   }
 
-  /** Light a set of points, and show all of them from where the camera now looks. */
-  frame(points) {
-    this.light(points);
+  /** Move the camera, without turning it, to where it shows all that is lit. */
+  fit() {
+    const { points, canvas } = this;
+    this.#zoomed = false;
+    if (!points || !canvas.clientWidth) return;
     const { right, up, back } = this.#axes();
     const tall = Math.tan(FIELD_OF_VIEW / 2);
-    const wide = tall * this.canvas.clientWidth / this.canvas.clientHeight;
+    const wide = tall * canvas.clientWidth / canvas.clientHeight;
     // The most that any point asks of each side of the picture. Moving the eye
     // sideways trades one side for the other; moving it back gives to both.
     const asked = (side, slope) => Math.max(...points.map((point) => dot(point, side) + slope * dot(point, back)));
@@ -111,8 +127,9 @@ export class Stage {
     this.redraw();
   }
 
-  /** Point the sun's shadow map at a set of points. */
+  /** Light a set of points, such as the corners of whatever stands on the stage. */
   light(points) {
+    this.points = points;
     const middle = (axis) => (Math.min(...points.map((p) => p[axis])) + Math.max(...points.map((p) => p[axis]))) / 2;
     this.centre = [middle(0), middle(1), middle(2)];
     this.radius = Math.max(...points.map((p) => Math.hypot(...subtract(p, this.centre)))) * 1.02;
@@ -129,8 +146,10 @@ export class Stage {
     this.#pending = true;
     requestAnimationFrame(() => {
       this.#pending = false;
+      if (!this.points || !this.canvas.clientWidth) return;  // nothing to draw yet, or nowhere
+      for (const prop of this.props) prop.prepare();
       this.#draw();
-      this.ondraw?.();
+      this.ondraw();
     });
   }
 
@@ -155,10 +174,9 @@ export class Stage {
   zoom(factor) {
     const camera = this.#camera;
     camera.distance = Math.min(Math.max(camera.distance * factor, 1), 20 * this.radius);
+    this.#zoomed = true;
     this.redraw();
   }
-
-  #matrix = new Array(16).fill(0);
 
   #axes() {
     const { yaw, pitch } = this.#camera;
@@ -172,7 +190,6 @@ export class Stage {
     const pixels = Math.min(devicePixelRatio, 2);
     const width = Math.round(canvas.clientWidth * pixels);
     const height = Math.round(canvas.clientHeight * pixels);
-    if (!width || !height || !this.radius) return;  // nothing to draw on, or nothing yet to draw
     if (this.colour?.width !== width || this.colour?.height !== height) {
       canvas.width = width;
       canvas.height = height;
@@ -239,7 +256,7 @@ export class Stage {
     canvas.addEventListener('pointerup', (event) => {
       if (event.pointerId !== last?.pointerId) return;
       last = null;
-      if (moved < 5) this.onpick?.(this.#ray(event.offsetX, event.offsetY));
+      if (moved < 5) this.onpick(this.#ray(event.offsetX, event.offsetY));
     });
     canvas.addEventListener('pointercancel', () => { last = null; });
     // A plain wheel scrolls the page. Ctrl or a trackpad pinch zooms.

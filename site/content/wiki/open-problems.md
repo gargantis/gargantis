@@ -149,6 +149,22 @@ property uniformly across all data. Losing a user's identity and dropping a
 frame are not the same event, and nothing names the classes or says which
 guarantees attach to which.
 
+## Platform
+
+### OP-24 — The wiki says WebGL, and GPU primitives need WebGPU
+
+**Status:** open · **premise-level**
+
+`README.md`, [the index](_index.md), [Node](node.md), [Mesh](mesh.md) and
+[Gargantis Scout](gargantis-scout.md) have a node reach the GPU through WebGL.
+[GPU Primitives](gpu-primitives.md) runs on WebGPU instead, because it grows
+geometry in compute shaders and WebGL has none. Neither choice is free. Staying
+with WebGL means growing geometry in JavaScript or sending it as a mesh. Moving
+to WebGPU shuts out browsers that
+[do not have it yet](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status),
+and keeping WebGL as a fallback gives the homogeneous node two renderers. Until
+this is settled, primitives are a workbench beside the protocol, not part of it.
+
 ## Definitions and terminology
 
 ### OP-11 — Realm and game loop define each other
