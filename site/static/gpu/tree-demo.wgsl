@@ -14,16 +14,20 @@ struct Surface {
   @location(3) openness: f32,
 }
 
-const SIDES = 7.0;
-const RINGS = 6.0;
+const SIDES = 6.0;
+const RINGS = 10.0;  // the last is at the branch's end
 
 /// A tube, wound round the branch like tape: SIDES steps take the strip once
-/// round and one ring along. It closes to a point at the branch's end.
+/// round and one ring along. It is as thick as the branch all the way, because
+/// others grow out of it, and one more turn closes it in a tip as long as it is
+/// thick there.
 @vertex
 fn branch_vertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Surface {
   let branch = branches[instance];
   let turns = f32(vertex / 2u) / SIDES;
-  let along = clamp(turns - 1.0 + f32(vertex % 2u), 0.0, RINGS) / RINGS;
+  let ring = clamp(turns - 1.0 + f32(vertex % 2u), 0.0, RINGS + 1.0);
+  let along = min(ring / RINGS, 1.0);
+  let closing = max(ring - RINGS, 0.0);
   let axis = direction_at(branch, along);
 
   // The curve is flat, so the normal of its plane serves every ring and the tube
@@ -33,10 +37,10 @@ fn branch_vertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) in
   let curved = dot(plane, plane) > 1e-8 * dot(chord, chord) * dot(chord, chord);
   let over = select(beside(axis, 0.0), unit(plane), curved);
   let normal = cos(angle_of(turns)) * over + sin(angle_of(turns)) * cross(axis, over);
-  let radius = select(radius_at(branch, along), 0.0, along == 1.0);
+  let radius = radius_at(branch, along);
 
   var out: Surface;
-  out.world = point_on(branch, along) + radius * normal;
+  out.world = point_on(branch, along) + radius * (closing * axis + (1.0 - closing) * normal);
   out.clip = view.clip_from_world * vec4f(out.world, 1.0);
   out.normal = normal;
   out.colour = drawn.bark.rgb * (0.8 + 0.4 * branch.tint);

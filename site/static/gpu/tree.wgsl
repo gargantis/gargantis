@@ -64,7 +64,7 @@ struct Leaf {
   base: vec3f,
   length: f32,
   axis: vec3f,
-  openness: f32,  // 0 at the heart of the crown, 1 at its surface
+  openness: f32,  // 0 at the heart of the crown, 1 at its side and at its top
   normal: vec3f,
   tint: f32,  // 0 to 1, for the drawing to vary its colour by
 }
@@ -132,7 +132,7 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
   trunk.end_radius = trunk_radius * mix(1.0, 0.1, species.trunk_height);
   trunk.bend = vec3f(0.0, 0.5 * top.y, 0.0);
   trunk.end = top;
-  trunk.tint = draw(key, TINT);
+  trunk.tint = 0.5;
   if (part == 0u) {
     let at = atomicAdd(&draws.branches.instances, 1u);
     grown_branches[at] = placed_branch(trunk, position, orientation);
@@ -145,8 +145,8 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
   let place = species.vary_branch_place;
   let crown_low = clamp(species.crown_base * height, low.y, 0.9 * high.y);
   let lower = select(place * draw(bough_key, PLACE), 0.0, part == bough_count);
-  let up = crown_share((f32(part) - lower) / f32(bough_count));
-  let turn = f32(part) * GOLDEN_TURN + place * (draw(key, TURN) + 0.12 * spread(bough_key, TURN));
+  let up = (f32(part) - lower) / f32(bough_count);
+  let turn = f32(part) * GOLDEN_TURN + place * (draw(key, FIRST_TURN) + 0.12 * spread(bough_key, TURN));
   let twigs_reach = 0.25 * species.twig_length / (1.0 + abs(species.twig_droop));
   let out = crown_reach(up) / (1.0 + twigs_reach) * high * heading(turn);
   let tip = vec3f(out.x, mix(crown_low, high.y, up), out.z);
@@ -172,7 +172,7 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
   bough.bend = clamp(bough.start + 0.5 * chord + arch + sway, low, high);
   bough.start_radius = min(0.7 * radius_at(trunk, start), trunk_radius * bough_length / height) * bough_size;
   bough.end_radius = 0.2 * bough.start_radius;
-  bough.tint = draw(bough_key, TINT);
+  bough.tint = draw(part, TINT);
 
   // Short boughs carry smaller leaves, which keeps the top of a crown slender.
   let leaf_size = leaf_length * clamp(length(tip - bough.start) / (5.0 * leaf_length), 0.4, 1.0);
@@ -184,7 +184,7 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
   for (var i = 0u; i < twig_count; i++) {
     let twig_key = child(bough_key, i);
     let along = mix(0.2, 1.0, (f32(i) + 0.5 + 0.5 * place * spread(twig_key, PLACE)) / f32(twig_count));
-    let twig_turn = f32(i) * GOLDEN_TURN + place * (draw(bough_key, TURN) + 0.12 * spread(twig_key, TURN));
+    let twig_turn = f32(i) * GOLDEN_TURN + place * (draw(bough_key, FIRST_TURN) + 0.12 * spread(twig_key, TURN));
     let angle = species.twig_angle * (1.0 - 0.5 * along) + 20.0 * place * spread(twig_key, ANGLE);
     let twig_size = 1.0 - 0.5 * species.vary_branch_size * draw(twig_key, SIZE);
     let twig_length = species.twig_length * bough_length * (1.0 - 0.5 * along) * twig_size;
@@ -201,7 +201,7 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
     twig.end = twig.start + fits * to_end;
     twig.start_radius = 0.4 * radius_at(bough, along) * twig_size;
     twig.end_radius = 0.4 * twig.start_radius;
-    twig.tint = draw(twig_key, TINT);
+    twig.tint = draw(child(part, i), TINT);
     grown_branches[first_branch + 1u + i] = placed_branch(twig, position, orientation);
 
     let first_leaf = atomicAdd(&draws.leaves.instances, species.leaves);
@@ -209,7 +209,7 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
       let leaf_key = child(twig_key, j);
       let pose = species.vary_leaf_pose;
       let on_twig = mix(0.1, 1.0, (f32(j) + 1.0 - pose * draw(leaf_key, PLACE)) / f32(species.leaves));
-      let leaf_turn = f32(j) * GOLDEN_TURN + pose * (draw(twig_key, TURN) + 0.2 * spread(leaf_key, TURN));
+      let leaf_turn = f32(j) * GOLDEN_TURN + pose * (draw(twig_key, FIRST_TURN) + 0.2 * spread(leaf_key, TURN));
       let leaf_angle = species.leaf_angle + 40.0 * pose * spread(leaf_key, ANGLE);
 
       // Untwisted, a blade faces as nearly up as its axis lets it.
@@ -220,18 +220,14 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
       let across = unit(cross(leaf.axis, vec3f(0.0, 1.0, 0.0)));
       let twist = radians(60.0 * pose * spread(leaf_key, SWAY));
       leaf.normal = unit(cos(twist) * cross(across, leaf.axis) + sin(twist) * across);
-      let share = (leaf.base.y - crown_low) / (high.y - crown_low);
-      leaf.openness = clamp(length(leaf.base.xz / high.xz) / max(crown_reach(share), 0.1), 0.0, 1.0);
-      leaf.tint = draw(leaf_key, TINT);
+      let level = (leaf.base.y - crown_low) / (high.y - crown_low);
+      let outward = length(leaf.base.xz / high.xz) / max(crown_reach(level), 0.1);
+      let upward = (level - species.crown_peak) / max(1.0 - species.crown_peak, 0.01);
+      leaf.openness = clamp(max(outward, upward), 0.0, 1.0);
+      leaf.tint = draw(child(child(part, i), j), TINT);
       grown_leaves[first_leaf + j] = placed_leaf(leaf, position, orientation);
     }
   }
-}
-
-/// The share of the crown's height for a share of its boughs. It puts more of
-/// them where the crown is wide, so that the crown is about as dense all over.
-fn crown_share(boughs: f32) -> f32 {
-  return mix(1.0 - pow(1.0 - boughs, 0.75), pow(boughs, 0.75), species.crown_peak);
 }
 
 /// How far out the crown reaches at a share of its height: 1 where it is widest.
@@ -325,6 +321,7 @@ fn placed_leaf(l: Leaf, position: vec3f, orientation: vec4f) -> Leaf {
 // Randomness. Every part has a key, made from its parent's key and its place
 // among its siblings. Every decision about it scrambles that key with a number
 // of its own, so no decision depends on how many others were made before it.
+// Tints alone leave the seed out: they come from a part's place in the tree.
 
 const COUNT = 1000u;
 const PLACE = 1001u;
@@ -333,6 +330,7 @@ const ANGLE = 1003u;
 const SIZE = 1004u;
 const SWAY = 1005u;
 const TINT = 1006u;
+const FIRST_TURN = 1007u;  // where the turns of its children start
 
 /// The key of the n-th part to grow from the part with this key.
 fn child(key: u32, n: u32) -> u32 {

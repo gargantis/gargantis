@@ -80,7 +80,7 @@ export const SPECIES = {
 };
 
 /** What the vertex shaders draw for each branch and leaf, for the indirect draws. */
-export const BRANCH_VERTICES = 100;
+export const BRANCH_VERTICES = 146;
 export const LEAF_VERTICES = 10;
 
 const TREE_BYTES = 48;
@@ -156,6 +156,8 @@ export class TreeGrower {
   grow(trees, species) {
     const { device, buffers } = this;
     const most = largest(species);
+    const room = Math.floor(device.limits.maxStorageBufferBindingSize / Math.max(most.branches * BRANCH_BYTES, most.leaves * LEAF_BYTES));
+    if (trees.length > room) throw new RangeError(`This device has room for ${room} trees of this species in one call, not ${trees.length}.`);
     this.#fit('trees', trees.length * TREE_BYTES);
     this.#fit('branches', trees.length * most.branches * BRANCH_BYTES);
     this.#fit('leaves', trees.length * most.leaves * LEAF_BYTES);

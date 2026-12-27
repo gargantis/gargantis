@@ -65,7 +65,7 @@ export async function createChecks(device) {
       });
     }],
 
-    ['Each variation changes what it names, on boughs, twigs and leaves alike, and leaves the rest', async () => {
+    ['Each variation changes what it names, and those of the leaves change no branch', async () => {
       const numbers = ['number of boughs', 'numbers of twigs'];
       const branches = [...numbers, 'places of boughs', 'places of twigs', 'sizes of boughs', 'sizes of twigs'];
       const poses = ['places of leaves', 'angles of leaves', 'twists of leaves'];
@@ -197,8 +197,8 @@ function varied(species, variations = {}) {
 }
 
 // Trees as they are read back: in whatever order the GPU finished their parts,
-// but every bough has its twigs behind it. A part's tint comes from the seed
-// alone, so it tells which part of one tree is which part of another.
+// but every bough has its twigs behind it. A part's tint comes from its place in
+// the tree, so it tells which part of one tree is which part of another.
 
 function isTrunk({ start }) {
   return start.every((x) => x === 0);
@@ -250,9 +250,9 @@ function numbers({ branches, leaves }, { point = (p) => p, direction = (d) => d,
   ].sort((a, b) => a.length - b.length || a[0] - b[0] || a[1] - b[1]).flat();
 }
 
-/** Everything about a tree as text, but the tints, which every seed has its own of. */
+/** Everything about a tree as text. */
 function written({ branches, leaves }) {
-  return [...branches, ...leaves].map(({ tint, ...part }) => Object.values(part).join(' ')).sort().join('\n');
+  return [...branches, ...leaves].map((part) => Object.values(part).join(' ')).sort().join('\n');
 }
 
 /** The most by which two lists of numbers differ, or Infinity if one is longer. */
