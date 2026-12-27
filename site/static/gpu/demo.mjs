@@ -40,9 +40,14 @@ async function start(host) {
     await styled;
     await show(host, device);
     // The demo is taller than what stood in for it, so take a reader who came by
-    // a link to a later section there again.
-    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
-    if (target && !settledIn && host.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) target.scrollIntoView({ behavior: 'instant' });
+    // a link to a later section there again. The page may still be gliding to it
+    // and take one more step, so do it once more in the next frame.
+    const target = document.querySelector(':target');
+    if (target && !settledIn && host.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) {
+      const goThere = () => target.scrollIntoView({ behavior: 'instant' });
+      goThere();
+      requestAnimationFrame(goThere);
+    }
   } catch (error) {
     report(error.message);
     console.error(error);
