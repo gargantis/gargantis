@@ -45,7 +45,7 @@
   let where = '';
   try {
     const device = await openDevice();
-    const { vendor, architecture, description } = device.adapterInfo;
+    const { vendor, architecture, description } = device.adapterInfo ?? {};
     where = ` on ${[vendor, architecture, description].filter(Boolean).join(' ') || 'an unnamed graphics processor'}`;
     const errors = [];
     device.addEventListener('uncapturederror', ({ error }) => errors.push(error.message));

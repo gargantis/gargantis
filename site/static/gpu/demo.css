@@ -111,6 +111,11 @@
   min-width: 0;
 }
 
+/* A control reached with the Tab key comes to rest below the picture, not behind it. */
+.gpu-demo fieldset * {
+  scroll-margin-top: 24rem;
+}
+
 .gpu-demo-row output {
   text-align: right;
   font-variant-numeric: tabular-nums;

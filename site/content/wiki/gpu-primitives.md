@@ -10,8 +10,8 @@ The primitives on this page are a level above those, and are made of them.)
 
 Every primitive here takes the same arguments: a **position**, an
 **orientation** and **dimensions**, which place it in the world, and a **seed**,
-a whole number that picks one of its variations. What all the variations have
-in common is a separate set of **meta-parameters**, which they share.
+a whole number that picks one of its variations. A separate set of
+**meta-parameters** holds what all the variations share.
 
 This page is a workbench. It shows what primitives can do and settles nothing
 about the protocol: how a scene would name one, in [JSON-3D](json-3d.md) or the
@@ -23,7 +23,7 @@ The meta-parameters of a tree describe a **species**, and each seed grows one
 individual of it.
 
 <div data-gpu-primitive="tree">
-<p>The live demo runs on <a href="https://gargantis.com/wiki/gpu-primitives/">this page of the wiki</a>. It needs JavaScript and a browser with WebGPU.</p>
+<p>A live demo stands here on <a href="https://gargantis.com/wiki/gpu-primitives/">gargantis.com</a>. It needs JavaScript and <a href="https://github.com/gpuweb/gpuweb/wiki/Implementation-Status">a browser with WebGPU</a>.</p>
 </div>
 <script type="module" src="../../gpu/demo.mjs"></script>
 
@@ -53,8 +53,9 @@ own choice; how Gargantis represents rotation is
 | Leaf poses | where a leaf sits on its twig, and how it is angled and twisted |
 
 The species sets how far a seed may stray in each of the five. With all of them
-at 0%, every seed grows the same tree. Each one changes what it names and
-nothing else, so raising the variation of the leaves does not move a branch.
+at 0%, every seed grows the same tree. The five are independent: raising the
+variation of the leaves does not move a branch, and a branch that moves keeps
+the twigs and leaves that its seed gave it.
 
 ### What the species shares
 

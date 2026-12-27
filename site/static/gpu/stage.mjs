@@ -84,6 +84,7 @@ export class Stage {
 
     this.#listen();
     new ResizeObserver(() => (this.#zoomed ? this.redraw() : this.fit())).observe(this.canvas);
+    addEventListener('resize', () => this.redraw());  // the browser's own zoom changes the pixels, not the size
   }
 
   /** A pipeline that draws on the stage or, without a fragment shader, into the
@@ -203,7 +204,6 @@ export class Stage {
 
     const { target, distance } = this.#camera;
     const eye = add(target, scale(this.#axes().back, distance));
-    eye[1] = Math.max(eye[1], 0.2);
     this.#matrix = multiply(perspective(width / height, distance * 0.02, distance + 20 * this.radius), lookAt(eye, target));
     device.queue.writeBuffer(this.cameraBuffer, 0, new Float32Array([...this.#matrix, ...eye, 0]));
 

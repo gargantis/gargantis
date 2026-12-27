@@ -38,7 +38,7 @@ export async function show(host, device) {
   };
   grove.ongrow = ({ branches, leaves }) => {
     const say = (count, one, more) => `${count.toLocaleString('en')} ${count === 1 ? one : more}`;
-    status.textContent = `${say(branches, 'branch', 'branches')} and ${say(leaves, 'leaf', 'leaves')}, grown by one dispatch.`;
+    status.textContent = `${say(branches, 'branch', 'branches')} and ${say(leaves, 'leaf', 'leaves')}, grown on your graphics processor.`;
   };
 
   // The controls. Each entry of `showing` makes one of them show its value.
