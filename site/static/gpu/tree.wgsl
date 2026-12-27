@@ -186,8 +186,8 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
     let along = mix(0.2, 1.0, (f32(i) + 0.5 + 0.5 * place * spread(twig_key, PLACE)) / f32(twig_count));
     let twig_turn = f32(i) * GOLDEN_TURN + place * (draw(bough_key, TURN) + 0.12 * spread(twig_key, TURN));
     let angle = species.twig_angle * (1.0 - 0.5 * along) + 20.0 * place * spread(twig_key, ANGLE);
-    let twig_size = (1.0 - 0.5 * along) * (1.0 - 0.5 * species.vary_branch_size * draw(twig_key, SIZE));
-    let twig_length = species.twig_length * bough_length * twig_size;
+    let twig_size = 1.0 - 0.5 * species.vary_branch_size * draw(twig_key, SIZE);
+    let twig_length = species.twig_length * bough_length * (1.0 - 0.5 * along) * twig_size;
 
     // It sets out at its angle to the bough, then gravity or light pulls it.
     let sets_out = leaning(direction_at(bough, along), twig_turn, angle);
@@ -199,7 +199,7 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
     let fits = min(room(twig.start, to_bend, low, high), room(twig.start, to_end, low, high));
     twig.bend = twig.start + fits * to_bend;
     twig.end = twig.start + fits * to_end;
-    twig.start_radius = 0.4 * radius_at(bough, along);
+    twig.start_radius = 0.4 * radius_at(bough, along) * twig_size;
     twig.end_radius = 0.4 * twig.start_radius;
     twig.tint = draw(twig_key, TINT);
     grown_branches[first_branch + 1u + i] = placed_branch(twig, position, orientation);

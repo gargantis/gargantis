@@ -67,7 +67,7 @@ let status = 0;
 try {
   const { summary, results } = await Promise.race([report, failure]);
   for (const { name, problem, detail } of results) {
-    console.log(problem ? `FAIL  ${name}\n      ${problem}` : `ok    ${name} (${detail})`);
+    console.log(problem ? `FAIL  ${name}\n      ${problem}` : `ok    ${name}${detail && ` (${detail})`}`);
     if (problem) status = 1;
   }
   console.log(summary);
