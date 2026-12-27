@@ -88,6 +88,9 @@ struct Draws {
 @group(0) @binding(3) var<storage, read_write> grown_leaves: array<Leaf>;
 @group(0) @binding(4) var<storage, read_write> draws: Draws;
 
+/// The most that a leaf's length strays from its species', as a share of it.
+const LEAF_STRAY = 0.5;
+
 /// Each invocation grows one part of one tree, so all parts of all trees grow
 /// at the same time.
 @compute @workgroup_size(64)
@@ -109,21 +112,21 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
     return;
   }
 
-  // Branches keep the longest leaf's length away from the walls, so that a leaf
-  // on the outermost twig still ends inside the box.
+  // Branches keep the longest leaf's length away from the walls of the box, so
+  // that a leaf on the outermost twig still ends inside. Where they turn back
+  // does not depend on the seed.
   let height = dimensions.y;
   let narrowest = min(height, min(dimensions.x, dimensions.z));
   let leaf_length = min(species.leaf_length * height, 0.15 * narrowest);
-  let trunk_radius = min(species.trunk_radius * height, 0.2 * narrowest) *
-    (1.0 - 0.4 * species.vary_branch_size * draw(key, SIZE));
-  let longest_leaf = leaf_length * (1.0 + 0.5 * species.vary_leaf_size);
-  let margin = max(longest_leaf, trunk_radius);
+  let widest_trunk = min(species.trunk_radius * height, 0.2 * narrowest);
+  let margin = max((1.0 + LEAF_STRAY) * leaf_length, widest_trunk);
   let high = vec3f(0.5 * dimensions.x, height, 0.5 * dimensions.z) - margin;
   let low = vec3f(-high.x, margin, -high.z);
 
   // The trunk sets out straight up, so its height grows evenly along it.
   let lean = species.trunk_lean * height * heading(species.vary_branch_place * draw(key, TURN));
   let top = clamp(vec3f(0.0, species.trunk_height * height, 0.0) + lean, low, high);
+  let trunk_radius = widest_trunk * (1.0 - 0.4 * species.vary_branch_size * draw(key, SIZE));
   var trunk: Branch;
   trunk.start_radius = trunk_radius;
   trunk.end_radius = trunk_radius * mix(1.0, 0.1, species.trunk_height);
@@ -136,28 +139,33 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
     return;
   }
 
-  // The bough's tip comes first, on the outline of the crown, so the crown keeps
-  // its shape wherever the seed puts the boughs. The rise then says how far
-  // below its tip the bough leaves the trunk.
+  // A bough's tip comes first, on the outline of the crown, so the crown keeps
+  // its shape wherever the seed puts the boughs. The last bough tops the crown.
   let bough_key = child(key, part);
   let place = species.vary_branch_place;
   let crown_low = clamp(species.crown_base * height, low.y, 0.9 * high.y);
-  let up = crown_share((f32(part) - 0.5 + 0.5 * place * spread(bough_key, PLACE)) / f32(bough_count));
+  let lower = select(place * draw(bough_key, PLACE), 0.0, part == bough_count);
+  let up = crown_share((f32(part) - lower) / f32(bough_count));
   let turn = f32(part) * GOLDEN_TURN + place * (draw(key, TURN) + 0.12 * spread(bough_key, TURN));
-  let bough_size = 1.0 - 0.4 * species.vary_branch_size * draw(bough_key, SIZE);
-  let reach = crown_reach(up) * bough_size / (1.0 + 0.2 * species.twig_length);
-  let out = reach * high * heading(turn);
+  let twigs_reach = 0.25 * species.twig_length / (1.0 + abs(species.twig_droop));
+  let out = crown_reach(up) / (1.0 + twigs_reach) * high * heading(turn);
   let tip = vec3f(out.x, mix(crown_low, high.y, up), out.z);
 
+  // The rise says how far below its tip the bough leaves the trunk. Boughs that
+  // would leave above the trunk's end leave it a little below the end instead,
+  // each at a height of its own.
   let rise = radians(species.bough_rise + 15.0 * place * spread(bough_key, ANGLE));
-  let highest = top.y * (1.0 - 0.35 * fract(f32(part) * GOLDEN_TURN));
-  let lowest = min(max(0.5 * crown_low, low.y), highest);
-  let start = clamp(tip.y - length(out) * tan(rise), lowest, highest) / top.y;
+  let wanted = tip.y - length(out) * tan(rise);
+  let excess = clamp(wanted - top.y, 0.0, 0.35 * top.y);
+  let leaves_at = min(wanted, top.y) - excess * fract(f32(part) * GOLDEN_TURN);
+  let start = max(leaves_at, min(max(0.5 * crown_low, low.y), top.y)) / top.y;
 
+  // Its size shortens and thins it, but does not turn it.
+  let bough_size = 1.0 - 0.6 * species.vary_branch_size * draw(bough_key, SIZE);
   var bough: Branch;
   bough.start = point_on(trunk, start);
-  bough.end = tip;
-  let chord = bough.end - bough.start;
+  let chord = bough_size * (tip - bough.start);
+  bough.end = bough.start + chord;
   let bough_length = length(chord);
   let sway = 0.25 * place * spread(bough_key, SWAY) * vec3f(-chord.z, 0.0, chord.x);
   let arch = vec3f(0.0, 0.5 * species.bough_arch * bough_length, 0.0);
@@ -165,6 +173,9 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
   bough.start_radius = min(0.7 * radius_at(trunk, start), trunk_radius * bough_length / height) * bough_size;
   bough.end_radius = 0.2 * bough.start_radius;
   bough.tint = draw(bough_key, TINT);
+
+  // Short boughs carry smaller leaves, which keeps the top of a crown slender.
+  let leaf_size = leaf_length * clamp(length(tip - bough.start) / (5.0 * leaf_length), 0.4, 1.0);
 
   let twig_count = pick(species.twigs, bough_key);
   let first_branch = atomicAdd(&draws.branches.instances, 1u + twig_count);
@@ -204,11 +215,11 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
       // Untwisted, a blade faces as nearly up as its axis lets it.
       var leaf: Leaf;
       leaf.base = point_on(twig, on_twig);
-      leaf.length = leaf_length * (1.0 + 0.5 * species.vary_leaf_size * spread(leaf_key, SIZE));
+      leaf.length = leaf_size * (1.0 + LEAF_STRAY * species.vary_leaf_size * spread(leaf_key, SIZE));
       leaf.axis = leaning(direction_at(twig, on_twig), leaf_turn, leaf_angle);
       let across = unit(cross(leaf.axis, vec3f(0.0, 1.0, 0.0)));
       let twist = radians(60.0 * pose * spread(leaf_key, SWAY));
-      leaf.normal = cos(twist) * cross(across, leaf.axis) + sin(twist) * across;
+      leaf.normal = unit(cos(twist) * cross(across, leaf.axis) + sin(twist) * across);
       let share = (leaf.base.y - crown_low) / (high.y - crown_low);
       leaf.openness = clamp(length(leaf.base.xz / high.xz) / max(crown_reach(share), 0.1), 0.0, 1.0);
       leaf.tint = draw(leaf_key, TINT);
@@ -220,8 +231,7 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
 /// The share of the crown's height for a share of its boughs. It puts more of
 /// them where the crown is wide, so that the crown is about as dense all over.
 fn crown_share(boughs: f32) -> f32 {
-  let even = mix(1.0 - sqrt(1.0 - boughs), sqrt(boughs), species.crown_peak);
-  return mix(even, boughs, 0.25);
+  return mix(1.0 - pow(1.0 - boughs, 0.75), pow(boughs, 0.75), species.crown_peak);
 }
 
 /// How far out the crown reaches at a share of its height: 1 where it is widest.
@@ -283,7 +293,7 @@ fn beside(axis: vec3f, turn: f32) -> vec3f {
 /// The direction at an angle to an axis, at a turn round it.
 fn leaning(axis: vec3f, turn: f32, degrees_away: f32) -> vec3f {
   let away = radians(degrees_away);
-  return cos(away) * axis + sin(away) * beside(axis, turn);
+  return unit(cos(away) * axis + sin(away) * beside(axis, turn));
 }
 
 /// A vector's direction, or zero if it has none.

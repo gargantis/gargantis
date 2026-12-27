@@ -28,7 +28,7 @@ export const FORM = [
 
 /** How far a seed may stray from that form. The count's share is spent here, in
  *  the ranges; the rest follow FORM in the Species struct. */
-export const COUNT_VARIATION = { name: 'vary_branch_count', label: 'Number of branches' };
+export const COUNT_VARIATION = { name: 'vary_branch_count', label: 'Branch count' };
 export const VARIATION = [
   { name: 'vary_branch_place', label: 'Branch places' },
   { name: 'vary_branch_size', label: 'Branch sizes' },
