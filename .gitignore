@@ -13,3 +13,6 @@ site/.hugo_build.lock
 
 # Wrangler's local state (account cache) — machine-local
 .wrangler/
+
+# Node packages: wrangler, as package.json pins it
+node_modules/
