@@ -13,6 +13,10 @@ const OWN = [
 ];
 const MOST_TREES = 25;
 
+/** A line of sight that passes this near to a tree's middle goes through its
+ *  leaves, and one that keeps further off mostly does not: see passing(). */
+const HEART = 0.65;
+
 export async function show(host, device) {
   const [treeSource, stageSource, drawSource] = await Promise.all(['tree.wgsl', 'stage.wgsl', 'tree-demo.wgsl'].map(readText));
   const stage = await Stage.create(device, stageSource);
@@ -22,31 +26,37 @@ export async function show(host, device) {
   grove.trees = plant(5, grove.species.dimensions);
 
   // The picture: the trees, and at the foot of each a button with its seed.
-  const status = element('p', { className: 'gpu-demo-note' });
+  const status = element('p', { className: 'gpu-demo-note', role: 'status' });
   const seeds = element('div', { className: 'gpu-demo-seeds' });
   stage.view.append(seeds);
   stage.canvas.ariaLabel = 'Trees on a floor ruled in metres. The arrow keys turn the view; plus and minus zoom.';
+  stage.focus = () => middle(chosen());
   stage.ondraw = () => {
-    // The chosen tree's label is placed first, then the others from the front.
-    // One that would cover a label already there steps aside.
+    // The chosen tree's label always shows. The others are placed after it, from
+    // the front, and one steps aside where another tree hides the foot of its
+    // own, or where it would cover a label already there.
     const placed = [];
-    grove.trees.map(({ position }, index) => ({ tag: seeds.children[index], first: index === grove.chosen, at: stage.project(position) }))
+    grove.trees.map((tree, index) => ({ tree, tag: seeds.children[index], first: index === grove.chosen, at: stage.project(tree.position) }))
       .sort((a, b) => b.first - a.first || (b.at?.[1] ?? 0) - (a.at?.[1] ?? 0))
-      .forEach(({ tag, at }) => {
+      .forEach(({ tree, tag, first, at }) => {
         tag.hidden = !at;
         if (!at) return;
-        const [x, y, width, height] = [at[0] - tag.offsetWidth / 2, at[1] + 6, tag.offsetWidth, tag.offsetHeight];
-        tag.style.translate = `${x}px ${y}px`;
-        const crowded = placed.some((other) => Math.abs(x - other.x) < Math.max(width, other.width) && Math.abs(y - other.y) < height);
-        tag.classList.toggle('crowded', crowded);
-        if (!crowded) placed.push({ x, y, width });
+        const { offsetWidth: width, offsetHeight: height } = tag;
+        tag.style.translate = `${at[0] - width / 2}px ${at[1] + 6}px`;
+        const ray = stage.ray(...at);
+        const foot = Math.hypot(...tree.position.map((p, axis) => p - ray.origin[axis]));
+        const aside = !first && (
+          grove.trees.some((other) => other !== tree && passing(other, ray, foot).miss < HEART) ||
+          placed.some((other) => Math.abs(at[0] - other.at[0]) < (width + other.width) / 2 && Math.abs(at[1] - other.at[1]) < height));
+        tag.classList.toggle('aside', aside);
+        if (!aside) placed.push({ at, width });
       });
   };
   stage.onpick = (ray) => {
     // Of the trees whose heart the ray goes through, the nearest. If there is
     // none, a crown's edge was clicked: whichever middle the ray passes closest to.
     const passes = grove.trees.map((tree, index) => ({ index, ...passing(tree, ray) })).filter(({ miss }) => miss < 1);
-    const hearts = passes.filter(({ miss }) => miss < 0.65);
+    const hearts = passes.filter(({ miss }) => miss < HEART);
     const [found] = hearts.length ? hearts.sort((a, b) => a.distance - b.distance) : passes.sort((a, b) => a.miss - b.miss);
     if (found) choose(found.index);
   };
@@ -67,11 +77,17 @@ export async function show(host, device) {
   };
   const own = OWN.flatMap(({ field, labels, ...limits }) => labels.map((label, axis) =>
     control({ label, ...limits }, () => chosen()[field][axis], (value) => { chosen()[field][axis] = value; })));
-  const shared = (field) => control(field, () => grove.species[field.name], (value) => { grove.species[field.name] = value; });
+  const share = (name, value) => {
+    grove.species[name] = value;
+    // The list then says that its species was changed, so that one can be picked again.
+    if (kind.value !== edited.value) edited.textContent = `${kind.value}, changed`;
+    kind.value = edited.value;
+  };
+  const shared = (field) => control(field, () => grove.species[field.name], (value) => share(field.name, value));
   const colour = (name, label) => {
     const input = element('input', { type: 'color' });
     input.addEventListener('input', () => {
-      grove.species[name] = input.value;
+      share(name, input.value);
       changed();
     });
     showing.push(() => { input.value = grove.species[name]; });
@@ -89,12 +105,14 @@ export async function show(host, device) {
     showAll();
     changed();
   };
-  const kind = element('select', {}, ...Object.keys(SPECIES).map((name) => element('option', { textContent: name })));
+  const edited = element('option', { disabled: true, hidden: true });
+  const kind = element('select', {}, edited, ...Object.keys(SPECIES).map((name) => element('option', { textContent: name })));
   kind.addEventListener('change', () => {
     grove.species = { ...SPECIES[kind.value] };
-    replant(grove.trees.length);
+    // Its trees have a size of their own, so all they take over is the seeds.
+    replant(grove.trees.length, grove.trees.map(({ seed }) => ({ seed })));
   });
-  const number = slider({ label: 'Trees', least: 1, most: MOST_TREES, step: 1 }, replant);
+  const number = slider({ label: 'Trees', least: 1, most: MOST_TREES, step: 1 }, (count) => replant(count, grove.trees));
 
   function chosen() {
     return grove.trees[grove.chosen];
@@ -106,8 +124,9 @@ export async function show(host, device) {
     stage.redraw();
   }
 
-  function replant(count) {
-    grove.trees = plant(count, grove.species.dimensions, grove.trees.map((tree) => tree.seed));
+  /** Plant this many trees, and set them to what is given of the old ones. */
+  function replant(count, old) {
+    grove.trees = plant(count, grove.species.dimensions).map((tree, index) => ({ ...tree, ...old[index] }));
     grove.chosen = Math.min(grove.chosen, count - 1);
     showAll();
     changed();
@@ -140,14 +159,15 @@ export async function show(host, device) {
   host.replaceChildren(
     stage.view,
     status,
+    element('p', { className: 'gpu-demo-note', textContent: 'Drag to turn the view. Click a tree or its seed to choose it, then + to see it up close.' }),
     element('div', { className: 'gpu-demo-controls' },
       group('This tree', row('Seed', seed, button('New', () => reseed([chosen()]), 'New seed')), ...own),
-      group('What the seed varies', ...[COUNT_VARIATION, ...VARIATION].map((field) => shared({ ...field, unit: '%' })),
+      group('All trees: how far their seeds may stray', ...[COUNT_VARIATION, ...VARIATION].map((field) => shared({ ...field, unit: '%' })),
         number.row, button('New seeds for all trees', () => reseed(grove.trees))),
-      group('The species all trees share', row('Start from', kind),
+      group('All trees: the species they share', row('Start from', kind),
         ...[...COUNTS, ...FORM].map(shared), colour('bark', 'Bark'), colour('foliage', 'Leaves'))),
     element('p', { className: 'gpu-demo-note' },
-      'Drag to turn the view. Click a tree or its seed to choose it. The program that grows the trees is ', link('tree.wgsl', 'tree.wgsl'),
+      'The program that grows the trees is ', link('tree.wgsl', 'tree.wgsl'),
       ', and ', link('check.html', 'these checks'), ' test it on your own GPU.'),
   );
   host.classList.add('gpu-demo');
@@ -225,19 +245,17 @@ class Grove {
   }
 }
 
-/** Trees in staggered rows, counted from the front left. Seeds that are given are kept. */
-function plant(count, dimensions, seeds = []) {
+/** Trees in staggered rows, the first in the middle of the front one and the rest
+ *  beside and behind it, so that one more neither moves nor hides the others. */
+function plant(count, dimensions) {
   const [across, deep] = [dimensions[0] * 1.1, dimensions[2] * 1.1];
   const places = [];
-  for (let line = -4; line <= 4; line++) {
-    for (let column = -4; column <= 4; column++) {
-      places.push([(column + (line % 2 ? 0.5 : 0)) * across, 0, line * deep]);
-    }
+  for (let line = 0; line < 5; line++) {
+    for (let column = -4; column <= 4; column++) places.push([(column + line % 2 / 2) * across, 0, -line * deep]);
   }
-  const outward = ([x, , z]) => Math.hypot(x / 1.7, z);
-  const nearest = places.sort((a, b) => outward(a) - outward(b)).slice(0, count);
-  return nearest.sort((a, b) => b[2] - a[2] || a[0] - b[0]).map((position, index) => ({
-    position, seed: seeds[index] ?? index + 1, angles: [0, 0, 0], dimensions: [...dimensions],
+  const away = ([x, , z]) => Math.hypot(x, z);
+  return places.sort((a, b) => away(a) - away(b)).slice(0, count).map((position, index) => ({
+    position, seed: index + 1, angles: [0, 0, 0], dimensions: [...dimensions],
   }));
 }
 
@@ -258,25 +276,33 @@ function rotated([x, y, z], [qx, qy, qz, qw]) {
   return [x + qw * tx + qy * tz - qz * ty, y + qw * ty + qz * tx - qx * tz, z + qw * tz + qx * ty - qy * tx];
 }
 
+/** Where a point of a tree's own frame lies in the world. */
+function inWorld({ position, angles }, point) {
+  return rotated(point, quaternion(angles)).map((x, axis) => x + position[axis]);
+}
+
 /** The corners of a tree's box, in the world. */
-function corners({ position, angles, dimensions: [width, height, depth] }) {
-  const orientation = quaternion(angles);
-  return [0, 1, 2, 3, 4, 5, 6, 7].map((n) => {
-    const corner = [((n & 1) - 0.5) * width, ((n >> 1) & 1) * height, ((n >> 2) - 0.5) * depth];
-    return rotated(corner, orientation).map((x, axis) => x + position[axis]);
-  });
+function corners(tree) {
+  const [width, height, depth] = tree.dimensions;
+  return [0, 1, 2, 3, 4, 5, 6, 7].map((n) => inWorld(tree, [((n & 1) - 0.5) * width, ((n >> 1) & 1) * height, ((n >> 2) - 0.5) * depth]));
+}
+
+/** The middle of a tree's box, in the world. */
+function middle(tree) {
+  return inWorld(tree, [0, tree.dimensions[1] / 2, 0]);
 }
 
 /** How a ray passes a tree, taken as the ellipsoid that fills its box: how far
  *  along the ray comes closest to its middle, and how far off that is, from 0 at
- *  the middle to 1 at the edge. */
-function passing({ position, angles, dimensions: [width, height, depth] }, { origin, direction }) {
+ *  the middle to 1 at the edge. A ray that ends before it gets there misses. */
+function passing(tree, { origin, direction }, end = Infinity) {
   // In the frame where that ellipsoid is a ball of radius 1 round the origin.
-  const [x, y, z, w] = quaternion(angles);
-  const inward = (v) => rotated(v, [-x, -y, -z, w]).map((n, axis) => 2 * n / [width, height, depth][axis]);
-  const from = inward(origin.map((o, axis) => o - position[axis])).map((n, axis) => n - [0, 1, 0][axis]);
+  const [x, y, z, w] = quaternion(tree.angles);
+  const inward = (v) => rotated(v, [-x, -y, -z, w]).map((n, axis) => 2 * n / tree.dimensions[axis]);
+  const centre = middle(tree);
+  const from = inward(origin.map((o, axis) => o - centre[axis]));
   const along = inward(direction);
   const distance = -from.reduce((sum, f, axis) => sum + f * along[axis], 0) / Math.hypot(...along) ** 2;
   const miss = Math.hypot(...from.map((f, axis) => f + distance * along[axis]));
-  return { distance, miss: distance > 0 ? miss : Infinity };
+  return { distance, miss: distance > 0 && distance < end ? miss : Infinity };
 }

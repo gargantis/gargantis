@@ -9,19 +9,19 @@ export function element(tag, properties = {}, ...children) {
 /** A labelled slider. Setting its value does not call onchange. */
 export function slider({ label, least = 0, most = 1, step = 0.01, unit = '' }, onchange) {
   const input = element('input', { type: 'range', min: least, max: most, step });
-  const output = element('output');
+  const shown = element('span');
+  const digits = Math.max(0, (String(step).split('.')[1]?.length ?? 0) - (unit === '%' ? 2 : 0));  // as many as a step needs
   const show = () => {
     const value = Number(input.value);
-    const digits = Math.max(0, Math.round(-Math.log10(step)) - (unit === '%' ? 2 : 0));
-    output.textContent = (unit === '%' ? 100 * value : value).toFixed(digits) + (unit === 'm' ? ' m' : unit);
-    input.ariaValueText = output.textContent;
+    shown.textContent = (unit === '%' ? 100 * value : value).toFixed(digits) + (unit === 'm' ? ' m' : unit);
+    input.ariaValueText = shown.textContent;
   };
   input.addEventListener('input', () => {
     show();
     onchange(Number(input.value));
   });
   return {
-    row: row(label, input, output),
+    row: row(label, input, shown),
     set value(value) {
       input.value = value;
       show();

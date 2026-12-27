@@ -19,6 +19,9 @@ export class Stage {
   ondraw = () => {};
   onpick = () => {};
 
+  /** Gives the point that zooming in leads to. */
+  focus = () => this.centre;
+
   #camera = { yaw: 0.12, pitch: 0.24, distance: 10, target: [0, 0, 0] };
   #zoomed = false;  // by hand, since the last fit()
   #pending = false;
@@ -41,7 +44,7 @@ export class Stage {
       element('div', { className: 'gpu-demo-zoom' },
         button('−', () => this.zoom(1.2), 'Zoom out'),
         button('+', () => this.zoom(1 / 1.2), 'Zoom in'),
-        button('Fit', () => this.fit(), 'Show everything')));
+        button('Fit', () => this.fit(), 'Fit everything in the picture')));
     this.context = this.canvas.getContext('webgpu');
     this.format = navigator.gpu.getPreferredCanvasFormat();
     this.context.configure({ device, format: this.format });
@@ -154,15 +157,14 @@ export class Stage {
     });
   }
 
-  /** Where a point falls on the canvas, in CSS pixels, or null if it is behind the camera. */
+  /** Where a point falls on the canvas, in CSS pixels, or null if it falls outside. */
   project([x, y, z]) {
     const m = this.#matrix;
     const w = m[3] * x + m[7] * y + m[11] * z + m[15];
-    if (w <= 0) return null;
-    return [
-      (0.5 + 0.5 * (m[0] * x + m[4] * y + m[8] * z + m[12]) / w) * this.canvas.clientWidth,
-      (0.5 - 0.5 * (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) * this.canvas.clientHeight,
-    ];
+    const across = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w;
+    const upward = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w;
+    if (w <= 0 || Math.max(Math.abs(across), Math.abs(upward)) > 1) return null;
+    return [(1 + across) / 2 * this.canvas.clientWidth, (1 - upward) / 2 * this.canvas.clientHeight];
   }
 
   turn(yaw, pitch) {
@@ -174,7 +176,12 @@ export class Stage {
 
   zoom(factor) {
     const camera = this.#camera;
-    camera.distance = Math.min(Math.max(camera.distance * factor, 1), 20 * this.radius);
+    const furthest = Math.max(20 * this.radius, camera.distance);  // it may be further already, if the trees shrank
+    const distance = Math.min(Math.max(camera.distance * factor, 1), furthest);
+    // Coming closer also brings the focus towards the middle of the picture.
+    const [focus, closer] = [this.focus(), Math.min(distance / camera.distance, 1)];
+    camera.target = add(focus, scale(subtract(camera.target, focus), closer ** 2));
+    camera.distance = distance;
     this.#zoomed = true;
     this.redraw();
   }
@@ -259,7 +266,7 @@ export class Stage {
       else this.zoom(Math.hypot(from[0] - other[0], from[1] - other[1]) / Math.max(Math.hypot(to[0] - other[0], to[1] - other[1]), 1));
     });
     canvas.addEventListener('pointerup', (event) => {
-      if (down.delete(event.pointerId) && !down.size && moved < 5) this.onpick(this.#ray(event.offsetX, event.offsetY));
+      if (down.delete(event.pointerId) && !down.size && moved < 5) this.onpick(this.ray(event.offsetX, event.offsetY));
     });
     canvas.addEventListener('pointercancel', (event) => down.delete(event.pointerId));
     canvas.addEventListener('touchstart', (event) => {
@@ -284,7 +291,7 @@ export class Stage {
   }
 
   /** The ray from the eye through a point of the canvas. */
-  #ray(x, y) {
+  ray(x, y) {
     const { target, distance } = this.#camera;
     const { back, right, up } = this.#axes();
     const tall = Math.tan(FIELD_OF_VIEW / 2);

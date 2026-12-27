@@ -19,15 +19,16 @@ const RINGS = 10.0;  // ring 0 is at the branch's start and the last at its end
 
 /// A tube, wound round the branch like tape: SIDES steps take the strip once
 /// round and one ring along. It is as thick as the branch all the way, because
-/// others grow out of it. A turn before ring 0 opens it from a flat foot, and a
-/// turn after the last ring closes it in a tip as long as it is thick there.
+/// others grow out of it. The first turn is a flat foot, from its middle out to
+/// ring 0; the last closes the tube in a tip as long as it is thick there.
 @vertex
 fn branch_vertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) instance: u32) -> Surface {
   let branch = branches[instance];
   let turns = f32(vertex / 2u) / SIDES;
-  let ring = clamp(turns - 2.0 + f32(vertex % 2u), -1.0, RINGS + 1.0);
+  let edge = f32(vertex % 2u);
+  let ring = select(clamp(turns - 2.0 + edge, 0.0, RINGS + 1.0), edge - 1.0, vertex < 2u * u32(SIDES));
   let along = clamp(ring / RINGS, 0.0, 1.0);
-  let foot = max(-ring, 0.0);          // from 1 at the middle of the foot to 0
+  let foot = max(-ring, 0.0);          // 1 at the middle of the foot, else 0
   let tip = max(ring - RINGS, 0.0);    // from 0 to 1 at the point of the tip
   let width = 1.0 - foot - tip;
   let axis = direction_at(branch, along);
