@@ -150,14 +150,18 @@ export async function createChecks(device) {
       });
     }],
 
-    ['Boughs leave the trunk at places of their own', async () => {
+    ['Boughs leave the trunk at places of their own, and rise if their species says so', async () => {
       const random = generator(3);
-      const trees = [...Object.values(SPECIES), ...upTo(40, () => ({ ...randomSpecies(random), dimensions: randomDimensions(random) }))];
+      const trees = [...Object.values(SPECIES), ...upTo(100, () => ({ ...randomSpecies(random), dimensions: randomDimensions(random) }))];
       await all(trees, async (species) => {
-        const { branches } = await grow({ ...species, twigs: 0, leaves: 0 }, 8);
-        const heights = branches.filter((branch) => !isTrunk(branch)).map(({ start }) => start[1]).toSorted((a, b) => a - b);
-        const together = heights.filter((height, i) => height - heights[i - 1] < 1e-5 * species.dimensions[1]).length;
-        expect(together <= heights.length / 10, `${together} of ${heights.length} boughs start where another does`);
+        const boughs = (await grow({ ...species, twigs: 0, leaves: 0 }, 8)).branches.filter((branch) => !isTrunk(branch));
+        const slack = 1e-5 * species.dimensions[1];
+        const heights = boughs.map(({ start }) => start[1]).toSorted((a, b) => a - b);
+        const together = heights.filter((height, i) => height - heights[i - 1] < slack).length;
+        expect(together <= boughs.length / 10, `${together} of ${boughs.length} boughs start where another does`);
+        const rising = species.bough_rise > 15 * species.vary_branch_place;
+        const falling = boughs.filter(({ start, end }) => end[1] < start[1] - slack).length;
+        expect(!rising || !falling, `${falling} of ${boughs.length} boughs run downhill, with a rise of ${species.bough_rise}°`);
       });
     }],
 

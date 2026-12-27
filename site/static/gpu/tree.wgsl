@@ -157,13 +157,14 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
 
   // The rise says how far below its tip the bough leaves the trunk. Boughs that
   // would leave it too low, or above its end, are spread over the stretch inside
-  // that limit instead, each at a height of its own.
+  // that limit instead, each at a height of its own; the low ones no more than
+  // halfway up to their tips, so that they still rise.
   let rise = radians(min(species.bough_rise + 15.0 * place * spread(bough_key, ANGLE), 85.0));
   let wanted = tip.y - length(out) * tan(rise);
   let lowest = max(min(0.5 * crown_low, 0.65 * top.y), low.y);
   let limit = clamp(wanted, lowest, top.y);
   let stretch = min(0.35 * top.y, top.y - lowest);
-  let inside = clamp(limit - wanted, -stretch, stretch) * fract(f32(part) * GOLDEN_TURN);
+  let inside = clamp(limit - wanted, -stretch, min(stretch, 0.5 * (tip.y - lowest))) * fract(f32(part) * GOLDEN_TURN);
   let start = (limit + inside) / top.y;
 
   // Its size shortens and thins it, but does not turn it.
