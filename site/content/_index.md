@@ -3,7 +3,7 @@ title: "Gargantis"
 ---
 
 **Gargantis is a protocol** — a pure peer-to-peer network of homogeneous
-browser nodes. Every node runs essentially the same JavaScript + WebGL
+browser nodes. Every node runs essentially the same JavaScript + WebGPU
 software and is **ephemeral** — any node may disappear at any time. Some may
 run always-on to improve availability, but the network never depends on them,
 and there is **no central server**. Content addressing and transport are built

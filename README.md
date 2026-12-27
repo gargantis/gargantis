@@ -19,7 +19,8 @@
   re-replicated as nodes churn. Durability is therefore probabilistic and
   **some data will be lost** — an accepted property of an all-ephemeral
   network, not a defect.
-- Computation in **JavaScript** and on the **GPU via WebGL**.
+- Computation in **JavaScript** on the CPU and **WebGPU** on the GPU. WebGPU is
+  required: a browser without it cannot run a node.
 - Built on **Helia** (IPFS in JavaScript) as a core building block.
 - This **monorepo is the single home for everything** going forward. The other
   `gargantis-*` repositories and the legacy wiki are historical reference and
@@ -61,6 +62,6 @@ clients, an S3/CloudFront origin, a subscription revenue model. Read
 
 ### Planned
 
-- **Protocol implementation** — the JavaScript + WebGL node software (built on
+- **Protocol implementation** — the JavaScript + WebGPU node software (built on
   Helia/IPFS) lands as additional top-level packages.
 - **Legacy `gargantis-*` content** — subsumed as subdirectories incrementally.

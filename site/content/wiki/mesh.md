@@ -4,8 +4,8 @@ title: "Mesh"
 
 A **mesh** is a graphical object that represents a surface as a two-dimensional
 web-like network of interconnected [vertices](vertex.md), lines, and triangles.
-It is how a [realm](realm.md)'s geometry reaches the GPU: triangles are what
-WebGL rasterises, so any richer surface is reduced to them before it is drawn.
+It is how a [realm](realm.md)'s geometry reaches the GPU: triangles are the only
+surfaces that WebGPU draws, so any richer surface is reduced to them first.
 
 A mesh sits in the [scene hierarchy](scene-hierarchy.md) beneath a
 [transform](transform.md) that places it. Its geometry is **bulk data** — large,

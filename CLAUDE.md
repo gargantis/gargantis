@@ -3,7 +3,7 @@
 Single monorepo, worked in alone. **Gargantis is a protocol**: a pure
 peer-to-peer network of homogeneous browser nodes — every node ephemeral and
 may vanish anytime; permanent nodes may exist but the network must never depend
-on them; no central server — compute in JavaScript + WebGL on Helia/IPFS. Data
+on them; no central server — compute in JavaScript + WebGPU on Helia/IPFS. Data
 lives in ordinary browser sessions, maintained by erasure coding; some loss is
 accepted by design.
 Goals: [README.md](README.md). The other `gargantis-*` repos and the legacy

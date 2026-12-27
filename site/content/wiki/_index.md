@@ -26,8 +26,8 @@ node runs essentially the same software and is **ephemeral** — any node may
 disappear at any time, and the protocol assumes this. Some may run as always-on
 services and so improve availability and discovery at the margin, but **the
 network must never depend on them**, and there is **no central server** in the
-architecture. Computation is **JavaScript** on the CPU and the **GPU via
-WebGL**. Content addressing, storage, and transport are built on
+architecture. Computation is **JavaScript** on the CPU and **WebGPU** on the
+GPU. Content addressing, storage, and transport are built on
 **[Helia / IPFS](helia-and-ipfs.md)**.
 
 The network as a whole — the universe of all interconnected worlds — is the

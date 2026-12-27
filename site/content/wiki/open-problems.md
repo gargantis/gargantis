@@ -149,26 +149,6 @@ property uniformly across all data. Losing a user's identity and dropping a
 frame are not the same event, and nothing names the classes or says which
 guarantees attach to which.
 
-## Platform
-
-### OP-24 — The wiki says WebGL, and the GPU primitives use WebGPU
-
-**Status:** open · **premise-level**
-
-`README.md`, `CLAUDE.md`, [the home page](../_index.md), [the index](_index.md),
-[Node](node.md), [Mesh](mesh.md) and [Gargantis Scout](gargantis-scout.md) have a
-node reach the GPU through WebGL. [GPU Primitives](gpu-primitives.md) runs on
-WebGPU instead, where one compute shader grows a tree and counts its parts. WebGL
-has no compute shaders. WebGL 2 can still grow the same tree on the GPU, in
-vertex shaders, but that takes several passes or repeats work, and JavaScript has
-to count the parts.
-
-Neither choice is free. WebGPU shuts out browsers that
-[do not have it yet](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status),
-WebGL makes every primitive harder to write, and supporting both gives the
-homogeneous node two renderers. Until this is settled, primitives are a
-workbench beside the protocol, not part of it.
-
 ## Definitions and terminology
 
 ### OP-11 — Realm and game loop define each other
@@ -322,8 +302,29 @@ different document.
 
 ## Resolved
 
-_Nothing resolved yet. Entries move here with their original number and a note
-on what settled them._
+Entries move here with their original number and a note on what settled them.
+
+### OP-24 — The wiki says WebGL, and the GPU primitives use WebGPU
+
+**Status:** resolved 2026-12-27 · **premise-level**
+
+`README.md`, `CLAUDE.md`, [the home page](../_index.md), [the index](_index.md),
+[Node](node.md), [Mesh](mesh.md) and [Gargantis Scout](gargantis-scout.md) had a
+node reach the GPU through WebGL, while [GPU Primitives](gpu-primitives.md) ran
+on WebGPU. **Settled: a node uses WebGPU, with no fallback to WebGL.** The
+premise and the entries were changed together.
+
+WebGPU has compute shaders, so one program grows a tree and counts its parts.
+WebGL has none. WebGL 2 could still grow the same tree on the GPU, in vertex
+shaders, but that would take several passes or repeat work, and JavaScript would
+have to count the parts. Supporting both would give the homogeneous node two
+renderers. The accepted price is that a browser that
+[does not have WebGPU yet](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status)
+cannot run a node.
+
+This settles how a node reaches the GPU, not what the primitives are to the
+protocol. How a scene names one is still **not yet specified**, so they remain a
+workbench beside it.
 
 ## See also
 

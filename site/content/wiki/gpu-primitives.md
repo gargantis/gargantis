@@ -82,8 +82,8 @@ botanical models.
 ### How it grows
 
 The function is [`tree()` in `tree.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/tree.wgsl).
-It runs through WebGPU, the newer way for a web page to use the GPU, and is
-written in WebGPU's own language, WGSL:
+It runs through WebGPU, the newer way for a web page to use the GPU and the one
+that every node uses, and is written in WebGPU's own language, WGSL:
 
 ```wgsl
 fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f,
@@ -137,9 +137,6 @@ and `tree-demo.wgsl` put them on the screen.
 
 ### Limits
 
-- **It runs on WebGPU.** The rest of this wiki has nodes reach the GPU through
-  WebGL, which has no compute shaders. Which of the two a node should have is
-  [OP-24](open-problems.md#op-24--the-wiki-says-webgl-and-the-gpu-primitives-use-webgpu).
 - **GPUs agree on the numbers, not on the exact places.** The number of branches
   and leaves comes from whole-number arithmetic, which is exact everywhere.
   Positions are floating point: WGSL lets each GPU round in its own way and be

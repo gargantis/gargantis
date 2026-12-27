@@ -243,9 +243,9 @@ across the ephemeral swarm plus continuous repair**:
   exactly the mechanism that funds enough *sustained* repair to push that
   probability arbitrarily low for data that paid for it — **never to zero**;
   "forever" is a funded probabilistic target, said plainly.
-- **Speculative — flag:** Gargantis already does GPU compute via WebGL.
+- **Speculative — flag:** Gargantis nodes use WebGPU for GPU compute.
   Storage proofs and erasure coding are hash/encode-heavy and GPU-amenable;
-  WebGL *might* let even light nodes cheaply *verify* (or providers *generate*)
+  WebGPU *might* let even light nodes cheaply *verify* (or providers *generate*)
   proofs. This is unproven and called out as speculation, not a claim.
 
 ## 8. Open design questions (for discussion)

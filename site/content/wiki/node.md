@@ -5,7 +5,10 @@ title: "Node"
 A **node** is a single participant in the Gargantis
 [peer-to-peer network](peer-to-peer-network.md). Nodes are **homogeneous**:
 every node runs essentially the same software, in the **browser**, using
-**JavaScript** for logic and **WebGL** for rendering and GPU computation.
+**JavaScript** for logic and **WebGPU**, the newer way for a web page to use the
+graphics processor (GPU), for rendering and GPU computation. There is no
+fallback to the older WebGL, so a browser that does not have WebGPU yet cannot
+run a node ([OP-24](open-problems.md#op-24--the-wiki-says-webgl-and-the-gpu-primitives-use-webgpu)).
 
 There is no client/server split. A node that renders a scene for a user and a
 node run headless as an always-on peer are the *same software* in different
@@ -26,7 +29,7 @@ the network stays correct with none.
   [structural](structural-stream.md) and [parameter](parameter-stream.md)
   streams via the [Scene Composition Protocol](scene-composition-protocol.md).
 - Run the per-realm [game loop](game-loop.md) when it is contributing
-  simulation, and render via WebGL.
+  simulation, and render via WebGPU.
 - Represent the user through a [persona](persona.md).
 
 The browser-facing explorer that lets a person walk the

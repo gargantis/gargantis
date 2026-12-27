@@ -4,10 +4,11 @@ title: "Gargantis Scout"
 
 **Gargantis Scout** is the browser-based explorer for the
 [Gargantisphere](gargantisphere.md): the JavaScript application that lets a
-person enter the network, render [realms](realm.md) with WebGL, and travel
-between them through [portals](portal.md). It runs in any modern web browser —
-the browser *is* the platform, so there is no separate console or desktop client
-(the legacy "Steam"/native-client clients are not part of the protocol vision).
+person enter the network, render [realms](realm.md) with WebGPU, and travel
+between them through [portals](portal.md). It runs in any web browser that has
+WebGPU — the browser *is* the platform, so there is no separate console or
+desktop client (the legacy "Steam"/native-client clients are not part of the
+protocol vision).
 
 Scout is itself an ordinary [node](node.md): it joins the
 [peer-to-peer network](peer-to-peer-network.md) via

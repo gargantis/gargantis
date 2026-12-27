@@ -20,9 +20,9 @@ and value updates that flow over [structural](structural-stream.md) and
 
 The industry has since converged on formats that overlap JSON-3D's remit.
 **glTF** in particular is a JSON scene format designed for efficient
-transmission and for loading straight into WebGL, and it is now the de-facto
-interchange format for 3D on the web; **USD** occupies the same ground for
-composed, large-scale scenes.
+transmission and for loading straight into GPU buffers, and it is now the
+de-facto interchange format for 3D on the web; **USD** occupies the same ground
+for composed, large-scale scenes.
 
 Both are prior art for anything JSON-3D specifies, and any case for a distinct
 format has to rest on what Gargantis needs and they do not: streamed *events*

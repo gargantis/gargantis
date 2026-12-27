@@ -21,7 +21,7 @@ a connected surface rather than a pile of loose triangles.
 Similar concepts and prior art:
 
 * [Vertex (computer graphics)](https://en.wikipedia.org/wiki/Vertex_(computer_graphics)) on Wikipedia
-* [Vertex buffer object](https://en.wikipedia.org/wiki/Vertex_buffer_object) — how attribute arrays reach the GPU
+* [Vertex buffers](https://www.w3.org/TR/webgpu/#vertex-state) in WebGPU — how attribute arrays reach the GPU; OpenGL and WebGL have the [vertex buffer object](https://en.wikipedia.org/wiki/Vertex_buffer_object)
 * [glTF accessors](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#accessors) — a worked encoding of indexed, typed attribute arrays
 * [UV mapping](https://en.wikipedia.org/wiki/UV_mapping) and [surface normals](https://en.wikipedia.org/wiki/Surface_normal) — the two attributes almost every vertex carries
 
