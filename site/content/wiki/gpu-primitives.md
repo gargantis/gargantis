@@ -54,10 +54,13 @@ Gargantis represents rotation is
 | Leaf poses | where a leaf sits on its twig, and how it is angled and twisted |
 
 The species sets how far a seed may stray in each of the five. With all of them
-at 0%, every seed grows the same tree. The two variations of the leaves never
-touch a branch. The boughs fill one crown, whose outline the species sets: a
-change in their number moves them, and a change in their number or places also
-changes how long and thick they are. The shortest carry smaller leaves.
+at 0%, every seed grows the same tree. At 100%, the number of boughs or the
+length of a leaf may be up to half more or less than usual.
+
+The two variations of the leaves never touch a branch. The boughs fill one
+crown, whose outline the species sets: a change in their number moves them, and
+a change in their number or places also changes how long and thick they are. The
+shortest carry smaller leaves.
 
 ### What the species shares
 

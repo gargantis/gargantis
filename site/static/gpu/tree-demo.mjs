@@ -62,7 +62,8 @@ export async function show(host, device) {
   };
   grove.ongrow = ({ branches, leaves }) => {
     const say = (count, one, more) => `${count.toLocaleString('en')} ${count === 1 ? one : more}`;
-    status.textContent = `${say(branches, 'branch', 'branches')} and ${say(leaves, 'leaf', 'leaves')}, grown on your graphics processor.`;
+    const grown = `${say(branches, 'branch', 'branches')} and ${say(leaves, 'leaf', 'leaves')}, grown on your graphics processor.`;
+    if (status.textContent !== grown) status.textContent = grown;  // or a screen reader repeats it at every step of a slider
   };
 
   // The controls. Each entry of `showing` makes one of them show its value.
