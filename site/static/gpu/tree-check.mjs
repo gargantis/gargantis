@@ -76,8 +76,9 @@ export async function createChecks(device) {
       const before = traits(await grow(varied(SAPLING), 5));
       await all(Object.entries(promised), async ([name, { changes, leaves }]) => {
         const after = traits(await grow(varied(SAPLING, { [name]: 1 }), 5));
-        for (const trait of changes) expect(apart(before[trait], after[trait]) > 0.02, `${name} does not change the ${trait}`);
-        for (const trait of leaves) expect(apart(before[trait], after[trait]) < 0.002, `${name} changes the ${trait}`);
+        // One trait can move a few parts by way of another, but not most of them.
+        for (const trait of changes) expect(median(differences(before[trait], after[trait])) > 0.02, `${name} does not change the ${trait}`);
+        for (const trait of leaves) expect(max(differences(before[trait], after[trait])) < 0.002, `${name} changes the ${trait}`);
       });
     }],
 
@@ -149,13 +150,24 @@ export async function createChecks(device) {
       });
     }],
 
+    ['Boughs leave the trunk at places of their own', async () => {
+      const random = generator(3);
+      const trees = [...Object.values(SPECIES), ...upTo(40, () => ({ ...randomSpecies(random), dimensions: randomDimensions(random) }))];
+      await all(trees, async (species) => {
+        const { branches } = await grow({ ...species, twigs: 0, leaves: 0 }, 8);
+        const heights = branches.filter((branch) => !isTrunk(branch)).map(({ start }) => start[1]).toSorted((a, b) => a - b);
+        const together = heights.filter((height, i) => height - heights[i - 1] < 1e-5 * species.dimensions[1]).length;
+        expect(together <= heights.length / 10, `${together} of ${heights.length} boughs start where another does`);
+      });
+    }],
+
     ['Position and orientation move a tree and change nothing else', async () => {
       const position = [12, -3, 40];
       const orientation = unit([0.3, -0.5, 0.2, 0.7]);
       const turnedBack = (v) => rotated(v, [...orientation.slice(0, 3).map((x) => -x), orientation[3]]);
       const here = await grow(SPECIES.Acacia, 11);
       const there = await grow(SPECIES.Acacia, 11, { position, orientation });
-      const off = apart(numbers(here), numbers(there, { point: (p) => turnedBack(subtract(p, position)), direction: turnedBack }));
+      const off = max(differences(numbers(here), numbers(there, { point: (p) => turnedBack(subtract(p, position)), direction: turnedBack })));
       expect(off < 1e-3, `a part is ${off} m from where it should be`);
       return `at most ${(1000 * off).toFixed(3)} mm off`;
     }],
@@ -163,7 +175,7 @@ export async function createChecks(device) {
     ['Twice the dimensions grow the same tree, twice the size', async () => {
       const small = await grow(SPECIES.Willow, 4);
       const large = await grow(SPECIES.Willow, 4, { dimensions: SPECIES.Willow.dimensions.map((x) => 2 * x) });
-      const off = apart(numbers(small), numbers(large, { point: (p) => p.map((x) => x / 2), length: (x) => x / 2 }));
+      const off = max(differences(numbers(small), numbers(large, { point: (p) => p.map((x) => x / 2), length: (x) => x / 2 })));
       expect(off < 1e-3, `a part is ${off} m from where it should be`);
     }],
 
@@ -300,9 +312,9 @@ function written({ branches, leaves }) {
   return [...branches, ...leaves].map((part) => Object.values(part).join(' ')).sort().join('\n');
 }
 
-/** The most by which two lists of numbers differ, or Infinity if one is longer. */
-function apart(a, b) {
-  return a.length === b.length ? max(a.map((x, i) => Math.abs(x - b[i]))) : Infinity;
+/** By how much two lists of numbers differ, one by one, or Infinity if one list is longer. */
+function differences(a, b) {
+  return a.length === b.length ? a.map((x, i) => Math.abs(x - b[i])) : [Infinity];
 }
 
 function expect(holds, otherwise) {
@@ -324,6 +336,7 @@ function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 function unit(a) { const size = Math.hypot(...a); return a.map((x) => x / size); }
 function min(numbers) { return numbers.reduce((a, b) => Math.min(a, b), Infinity); }
 function max(numbers) { return numbers.reduce((a, b) => Math.max(a, b), -Infinity); }
+function median(numbers) { return numbers.toSorted((a, b) => a - b)[numbers.length >> 1]; }
 
 function rotated([x, y, z], [qx, qy, qz, qw]) {
   const [tx, ty, tz] = [2 * (qy * z - qz * y), 2 * (qz * x - qx * z), 2 * (qx * y - qy * x)];
@@ -365,7 +378,8 @@ function randomDimensions(random) {
   return upTo(3, () => 1 + 19 * random());
 }
 
-/** A species from anywhere the sliders reach, a third of its settings at an end. */
+/** A species from anywhere the sliders reach, but with half their numbers at
+ *  most, to stay quick. A third of its settings are at an end. */
 function randomSpecies(random) {
   const from = ({ least = 0, most = 1 }) => {
     const at = random() < 1 / 3 ? Math.round(random()) : random();

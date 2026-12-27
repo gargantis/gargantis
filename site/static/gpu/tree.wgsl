@@ -29,16 +29,16 @@ struct Species {
 
   // The form of a typical tree.
   trunk_height: f32,
-  trunk_radius: f32,
+  trunk_radius: f32, // at its foot; at most 0.2 of the narrowest side of the box
   trunk_lean: f32,   // how far its top stands off the vertical
-  crown_base: f32,   // where the crown begins
+  crown_base: f32,   // the height of the lowest boughs' tips
   crown_peak: f32,   // where the crown is widest: 0 at its base, 1 at its top
   bough_rise: f32,   // above the horizontal
   bough_arch: f32,   // above 0 the tip droops, below 0 it turns up
-  twig_length: f32,  // share of its bough's length
-  twig_angle: f32,   // away from its bough
+  twig_length: f32,  // share of its bough's length, at the bough's foot; half that at its tip
+  twig_angle: f32,   // away from its bough, at the bough's foot; half that at its tip
   twig_droop: f32,   // above 0 it hangs, below 0 it reaches up
-  leaf_length: f32,
+  leaf_length: f32,  // at most 0.15 of the narrowest side of the box
   leaf_width: f32,   // share of its length
   leaf_angle: f32,   // away from its twig
 
@@ -88,7 +88,7 @@ struct Draws {
 @group(0) @binding(3) var<storage, read_write> grown_leaves: array<Leaf>;
 @group(0) @binding(4) var<storage, read_write> draws: Draws;
 
-/// The most that a leaf's length strays from its species', as a share of it.
+/// The most that a seed makes a leaf longer or shorter, as a share of its length.
 const LEAF_STRAY = 0.5;
 
 /// Each invocation grows one part of one tree, so all parts of all trees grow
@@ -156,13 +156,15 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
   let tip = stem + out + vec3f(0.0, tip_height, 0.0);
 
   // The rise says how far below its tip the bough leaves the trunk. Boughs that
-  // would leave above the trunk's end leave it a little below the end instead,
-  // each at a height of its own.
+  // would leave it too low, or above its end, are spread over the stretch inside
+  // that limit instead, each at a height of its own.
   let rise = radians(min(species.bough_rise + 15.0 * place * spread(bough_key, ANGLE), 85.0));
   let wanted = tip.y - length(out) * tan(rise);
-  let excess = clamp(wanted - top.y, 0.0, 0.35 * top.y);
-  let leaves_at = min(wanted, top.y) - excess * fract(f32(part) * GOLDEN_TURN);
-  let start = max(leaves_at, min(max(0.5 * crown_low, low.y), top.y)) / top.y;
+  let lowest = max(min(0.5 * crown_low, 0.65 * top.y), low.y);
+  let limit = clamp(wanted, lowest, top.y);
+  let stretch = min(0.35 * top.y, top.y - lowest);
+  let inside = clamp(limit - wanted, -stretch, stretch) * fract(f32(part) * GOLDEN_TURN);
+  let start = (limit + inside) / top.y;
 
   // Its size shortens and thins it, but does not turn it.
   let bough_size = 1.0 - 0.6 * species.vary_branch_size * draw(bough_key, SIZE);
@@ -282,7 +284,8 @@ fn heading(turn: f32) -> vec3f {
 }
 
 /// The direction square to an axis at a turn round it. Turn 0 is where +x lands
-/// when +y is swung onto the axis, so it moves smoothly as the axis does.
+/// when +y is swung onto the axis, so it moves smoothly as the axis does, except
+/// near straight down.
 fn beside(axis: vec3f, turn: f32) -> vec3f {
   let k = 1.0 / max(1.0 + axis.y, 1e-6);
   let x = vec3f(1.0 - axis.x * axis.x * k, -axis.x, -axis.x * axis.z * k);

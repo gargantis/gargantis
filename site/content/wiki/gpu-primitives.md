@@ -69,7 +69,9 @@ leaves; the usual numbers of boughs, twigs and leaves; and two colours.
 Lengths are shares of the tree's height, so a taller tree has a thicker trunk and
 longer leaves. Three are measured against something closer: a twig against its
 bough, a leaf's width against its length, and the height at which the crown is
-widest against the crown's own height.
+widest against the crown's own height. A narrow box holds some of them back, so
+that the tree still fits: the trunk is at most 40% as thick as the box's
+narrowest side, and a typical leaf at most 15% as long.
 
 The species in the demo are rough likenesses made from these settings, not
 botanical models.
