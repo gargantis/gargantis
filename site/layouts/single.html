@@ -1,9 +1,14 @@
 {{- /* hugo-book shows a page's title only in its mobile header, so on desktop
 a page would have no visible title. Render the frontmatter title as the
-article's h1; page bodies start at ##. list.html does the same for sections. */ -}}
+article's h1; page bodies start at ##. list.html does the same for sections.
+
+A page with a GPU primitive's demo, an element with data-gpu-primitive, also
+gets the script that brings it to life. It is added here because GitHub, which
+renders the same Markdown, would show a script tag as text. */ -}}
 {{ define "main" }}
   <article class="markdown book-article">
     {{- with .Title }}<h1>{{ . }}</h1>{{ end -}}
     {{- .Content -}}
+    {{- if in .RawContent "data-gpu-primitive" }}<script type="module" src="{{ "gpu/demo.mjs" | relURL }}"></script>{{ end -}}
   </article>
 {{ end }}

@@ -151,19 +151,23 @@ guarantees attach to which.
 
 ## Platform
 
-### OP-24 — The wiki says WebGL, and GPU primitives need WebGPU
+### OP-24 — The wiki says WebGL, and the GPU primitives use WebGPU
 
 **Status:** open · **premise-level**
 
-`README.md`, [the index](_index.md), [Node](node.md), [Mesh](mesh.md) and
-[Gargantis Scout](gargantis-scout.md) have a node reach the GPU through WebGL.
-[GPU Primitives](gpu-primitives.md) runs on WebGPU instead, because it grows
-geometry in compute shaders and WebGL has none. Neither choice is free. Staying
-with WebGL means growing geometry in JavaScript or sending it as a mesh. Moving
-to WebGPU shuts out browsers that
+`README.md`, `CLAUDE.md`, [the home page](../_index.md), [the index](_index.md),
+[Node](node.md), [Mesh](mesh.md) and [Gargantis Scout](gargantis-scout.md) have a
+node reach the GPU through WebGL. [GPU Primitives](gpu-primitives.md) runs on
+WebGPU instead, where one compute shader grows a tree and counts its parts. WebGL
+has no compute shaders. WebGL 2 can still grow the same tree on the GPU, in
+vertex shaders, but that takes several passes or repeats work, and JavaScript has
+to count the parts.
+
+Neither choice is free. WebGPU shuts out browsers that
 [do not have it yet](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status),
-and keeping WebGL as a fallback gives the homogeneous node two renderers. Until
-this is settled, primitives are a workbench beside the protocol, not part of it.
+WebGL makes every primitive harder to write, and supporting both gives the
+homogeneous node two renderers. Until this is settled, primitives are a
+workbench beside the protocol, not part of it.
 
 ## Definitions and terminology
 
@@ -275,8 +279,10 @@ Scout](gargantis-scout.md). Either they gain the section or the claim narrows.
 [The index](_index.md) names four open questions — rotation representation,
 baselining, total order, persona identity. The entries also leave open
 glTF/JSON-3D adoption ([JSON-3D](json-3d.md)), the
-[Gargontology](gargontology.md) itself, and correction blending
-([Parameter Stream](parameter-stream.md)). Separately, [Scene Composition
+[Gargontology](gargontology.md) itself, correction blending
+([Parameter Stream](parameter-stream.md)), and both how a scene names a GPU
+primitive and how a simulation knows that someone has walked into one
+([GPU Primitives](gpu-primitives.md)). Separately, [Scene Composition
 Protocol](scene-composition-protocol.md) is listed under both *Backbone entries*
 and *Data & streams* — possibly deliberate, but unremarked.
 

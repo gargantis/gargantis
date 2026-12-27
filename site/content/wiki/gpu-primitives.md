@@ -19,27 +19,28 @@ about the protocol: how a scene would name one, in [JSON-3D](json-3d.md) or the
 
 ## Tree
 
-The meta-parameters of a tree describe a **species**, and each seed grows one
-individual of it.
+A tree is a trunk, boughs on the trunk, twigs on the boughs and leaves on the
+twigs; all but the leaves count as branches. The meta-parameters describe a
+**species**, and each seed grows one individual of it.
 
 <div data-gpu-primitive="tree">
-<p>A live demo stands here on <a href="https://gargantis.com/wiki/gpu-primitives/">gargantis.com</a>. It needs JavaScript and <a href="https://github.com/gpuweb/gpuweb/wiki/Implementation-Status">a browser with WebGPU</a>.</p>
+<p>A live demo stands here on <a href="https://gargantis.com/wiki/gpu-primitives/">gargantis.com</a>. It needs JavaScript and <a href="https://github.com/gpuweb/gpuweb/wiki/Implementation-Status">a browser with WebGPU</a>, the newer way for a web page to use the GPU.</p>
 </div>
-<script type="module" src="../../gpu/demo.mjs"></script>
 
 ### What each tree is given
 
 | Argument | What it says |
 |---|---|
 | `position` | where the foot of the trunk stands |
-| `orientation` | how the tree is turned, as a unit quaternion |
+| `orientation` | how the tree is turned, as four numbers called a unit quaternion |
 | `dimensions` | the width, height and depth of the box that the tree fills |
 | `seed` | which individual of the species it is |
 
 No branch or leaf leaves the box. The bounds of a tree are therefore known
 before it grows, and a [bounding volume hierarchy](bounding-volume-hierarchy.md)
-could hold a forest that nobody has grown yet. The quaternion is this function's
-own choice; how Gargantis represents rotation is
+could hold a forest that nobody has grown yet. The demo asks for yaw, pitch and
+roll and works out the quaternion. That is this function's own choice; how
+Gargantis represents rotation is
 [still to be determined](transform.md#representing-rotation).
 
 ### What the seed varies
@@ -53,39 +54,52 @@ own choice; how Gargantis represents rotation is
 | Leaf poses | where a leaf sits on its twig, and how it is angled and twisted |
 
 The species sets how far a seed may stray in each of the five. With all of them
-at 0%, every seed grows the same tree. The five are independent: raising the
-variation of the leaves does not move a branch, and a branch that moves keeps
-the twigs and leaves that its seed gave it.
+at 0%, every seed grows the same tree. The two variations of the leaves never
+touch a branch. The boughs fill one crown, whose outline the species sets: a
+change in their number moves them, and a change in their number or places also
+changes how long and thick they are. The shortest carry smaller leaves.
 
 ### What the species shares
 
 The species holds the rest of the form: the height, thickness and lean of the
 trunk; where the crown begins and where it is widest; how boughs rise and arch;
 how long twigs are, and how they stand and droop; the size, width and angle of
-leaves; the usual numbers of boughs, twigs and leaves; and two colours. The
-species in the demo are rough likenesses made from these settings, not
+leaves; the usual numbers of boughs, twigs and leaves; and two colours.
+
+Lengths are shares of the tree's height, so a taller tree has a thicker trunk and
+longer leaves. Three are measured against something closer: a twig against its
+bough, a leaf's width against its length, and the height at which the crown is
+widest against the crown's own height.
+
+The species in the demo are rough likenesses made from these settings, not
 botanical models.
 
 ### How it grows
 
-The function is [`tree()` in `tree.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/tree.wgsl),
-written in WGSL, the language of WebGPU:
+The function is [`tree()` in `tree.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/tree.wgsl).
+It runs through WebGPU, the newer way for a web page to use the GPU, and is
+written in WebGPU's own language, WGSL:
 
 ```wgsl
 fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f,
         seed: u32, part: u32)
 ```
 
-The last argument splits the work. Each invocation of the compute shader grows
-one part of one tree, either the trunk or a bough with its twigs and leaves, so
-all parts of all trees grow at the same time. The shader appends each branch, a
-tapering curve, and each leaf to a buffer on the GPU. The counters that hand out
-places in the buffers are also the instance counts of two indirect draws, so
-drawing needs nothing back from JavaScript. The vertex shaders then make a tube
-of every branch and a blade of every leaf, and no vertex is ever stored.
+It is called from a **compute shader**: a program that the GPU runs for its
+results rather than for a picture, many times at once. The last argument splits
+the work. Each run grows one part of one tree, either the trunk or a bough with
+its twigs and leaves, so all parts of all trees grow at the same time.
 
-The first oak in the demo grows from 44 bytes, its four arguments, to 739
-branches and 11,024 leaves, which fill 565 kB. The species adds 120 bytes
+Each branch, a tapering curve, and each leaf goes into a buffer that stays on
+the GPU. The counters that hand out places in the buffers also tell the GPU how
+many branches and leaves to draw, so drawing needs nothing back from JavaScript.
+The [vertex](vertex.md) shaders of
+[`tree-demo.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/tree-demo.wgsl)
+then make a tube of every branch and a blade of every leaf, and no vertex is ever
+stored.
+
+The first oak in the demo grows from 48 bytes, which hold its four arguments, to
+739 branches and 11,024 leaves, which fill 565 kB. The species adds 128 bytes
 however many trees share it.
 
 The seed is not the start of a sequence that the function works through. Each
@@ -98,6 +112,10 @@ From JavaScript, [`tree.mjs`](https://github.com/gargantis/gargantis/blob/main/s
 packs the arguments and runs the shader:
 
 ```js
+import { SPECIES, TreeGrower } from './tree.mjs';
+
+const adapter = await navigator.gpu.requestAdapter();
+const device = await adapter.requestDevice();
 const source = await (await fetch('tree.wgsl')).text();
 const grower = await TreeGrower.create(device, source);
 const orientation = [0, 0, 0, 1]; // upright
@@ -107,18 +125,27 @@ grower.grow([
 ], SPECIES.Oak);
 ```
 
+After that, `grower.buffers` holds the branches, the leaves and the arguments of
+the two draws that show them.
+[`tree-demo.mjs`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/tree-demo.mjs)
+and `tree-demo.wgsl` put them on the screen.
+
 ### Limits
 
-- **It needs WebGPU.** The rest of this wiki has nodes reach the GPU through
-  WebGL, which has no compute shaders. The conflict is
-  [OP-24](open-problems.md#op-24--the-wiki-says-webgl-and-gpu-primitives-need-webgpu).
-- **GPUs agree on the numbers, not on the last digit.** The number of branches
+- **It runs on WebGPU.** The rest of this wiki has nodes reach the GPU through
+  WebGL, which has no compute shaders. Which of the two a node should have is
+  [OP-24](open-problems.md#op-24--the-wiki-says-webgl-and-the-gpu-primitives-use-webgpu).
+- **GPUs agree on the numbers, not on the exact places.** The number of branches
   and leaves comes from whole-number arithmetic, which is exact everywhere.
-  Positions are floating point, which WGSL lets each GPU round in its own way. A
-  primitive can therefore decide how a [realm](realm.md) looks, but its geometry
-  must not feed the [game loop](game-loop.md), which needs the same result on
-  every node. How a simulation would then know that someone has walked into a
-  tree is **not yet specified**.
+  Positions are floating point: WGSL lets each GPU round in its own way and be
+  slightly off in every sine and cosine, which can move a leaf by a few
+  millimetres. A primitive can therefore decide how a [realm](realm.md) looks,
+  but its geometry must not feed the [game loop](game-loop.md), which needs the
+  same result on every node. How a simulation would then know that someone has
+  walked into a tree is **not yet specified**.
+- **One call grows a limited number of trees.** Their leaves share one buffer,
+  which WebGPU caps at 128 MiB unless the page asks for more: that is 91 of the
+  demo's spruces, or 204 of its poplars.
 - **A distant tree costs as much as a near one.** There is no level of detail
   yet.
 
