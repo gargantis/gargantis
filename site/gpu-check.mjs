@@ -60,6 +60,7 @@ const child = spawn(browser, [
 const failure = new Promise((_, reject) => {
   child.on('error', reject);
   child.on('exit', (code) => reject(new Error(`the browser stopped early, with code ${code}`)));
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => reject(new Error(`stopped by ${signal}`)));
   setTimeout(() => reject(new Error(`no answer in ${PATIENCE / 1000} s`)), PATIENCE).unref();
 });
 

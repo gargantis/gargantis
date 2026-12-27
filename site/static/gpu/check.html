@@ -15,19 +15,15 @@
 <ol id="results"></ol>
 
 <script type="module">
-  import { element } from './controls.mjs';
-  import { openDevice } from './device.mjs';
-  import { createChecks } from './tree-check.mjs';
-
   const summary = document.getElementById('summary');
   const began = performance.now();
   const frame = () => new Promise(requestAnimationFrame);
 
   /** Run a check and show how it goes. */
   async function run([name, check]) {
-    const verdict = element('strong', { textContent: '…' });
-    const small = element('small');
-    const item = element('li', {}, `${name}: `, verdict, small);
+    const [item, verdict, small] = ['li', 'strong', 'small'].map((tag) => document.createElement(tag));
+    item.append(`${name}: `, verdict, small);
+    verdict.textContent = '…';
     document.getElementById('results').append(item);
     let detail = '';
     let problem;
@@ -44,7 +40,7 @@
 
   /** Load the demo as the wiki's page does, and look for leaves in its picture. */
   async function demoShowsTrees() {
-    const host = document.body.appendChild(element('div'));
+    const host = document.body.appendChild(document.createElement('div'));
     host.dataset.gpuPrimitive = 'tree';
     try {
       await import('./demo.mjs');
@@ -71,6 +67,8 @@
 
   const results = [];
   try {
+    // Loaded here, so that a module that does not parse is reported too.
+    const [{ openDevice }, { createChecks }] = await Promise.all([import('./device.mjs'), import('./tree-check.mjs')]);
     const device = await openDevice();
     const { vendor, architecture, description } = device.adapterInfo ?? {};
     const errors = [];
