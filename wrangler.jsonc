@@ -10,5 +10,13 @@
   },
   // Request logs would keep visitor IP addresses.
   "observability": { "enabled": false },
-  "routes": [{ "pattern": "gargantis.com", "custom_domain": true }]
+  // Production is at gargantis.com, and each branch's Preview at
+  // <branch>.gargantis.com. Set domains here, never in the dashboard: every
+  // `wrangler deploy` replaces the Worker's domains with the ones in this file.
+  "routes": [
+    { "pattern": "gargantis.com", "custom_domain": true, "previews_enabled": true }
+  ],
+  // `wrangler preview` refuses to run without this block. It is empty because
+  // Previews take their assets and log setting from the keys above.
+  "previews": {}
 }

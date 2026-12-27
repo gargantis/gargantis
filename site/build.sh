@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the site into site/public/ with the Hugo pinned below, so a deploy
 # never depends on whichever Hugo this machine or Cloudflare's build image has.
-# wrangler.jsonc runs it as the build command before every `wrangler deploy`.
+# wrangler.jsonc runs it as the build command before every `wrangler deploy`
+# (production) and `wrangler preview` (a branch's Preview).
 # The floor is hugo-book's own [module.hugoVersion] (0.146.0, extended): too
 # old a Hugo says so on the first line of the build log.
 #
@@ -27,3 +28,10 @@ fi
 
 "$hugo" version
 "$hugo" --source "$(dirname "$0")" --minify --cleanDestinationDir
+
+# Keep Previews out of search engines: Cloudflare does that for their workers.dev
+# addresses but not for those on gargantis.com. Its builds name the branch in
+# WORKERS_CI_BRANCH; a build anywhere else is production's.
+if [ "${WORKERS_CI_BRANCH:-main}" != main ]; then
+  printf '/*\n  X-Robots-Tag: noindex\n' >> "$(dirname "$0")/public/_headers"
+fi

@@ -1,0 +1,8 @@
+{
+  "name": "gargantis",
+  "private": true,
+  "description": "Pins the wrangler that Cloudflare Workers Builds deploys with. Previews need 4.135.0 or later. The site itself is built by site/build.sh.",
+  "devDependencies": {
+    "wrangler": "4.176.0"
+  }
+}
