@@ -176,8 +176,9 @@ export class Stage {
 
   zoom(factor) {
     const camera = this.#camera;
-    const furthest = Math.max(20 * this.radius, camera.distance);  // it may be further already, if the trees shrank
-    const distance = Math.min(Math.max(camera.distance * factor, 1), furthest);
+    const nearest = Math.min(1, 0.1 * this.radius);
+    const furthest = Math.max(20 * this.radius, camera.distance);  // it may be further already, if the plants shrank
+    const distance = Math.min(Math.max(camera.distance * factor, nearest), furthest);
     // Coming closer also brings the focus towards the middle of the picture.
     const [focus, closer] = [this.focus(), Math.min(distance / camera.distance, 1)];
     camera.target = add(focus, scale(subtract(camera.target, focus), closer ** 2));

@@ -15,6 +15,10 @@
 <ol id="results"></ol>
 
 <script type="module">
+  // Every primitive, or the one that ?only= names.
+  const asked = new URLSearchParams(location.search);
+  const primitives = asked.has('only') ? [asked.get('only')] : ['tree'];
+
   const summary = document.getElementById('summary');
   const began = performance.now();
   const frame = () => new Promise(requestAnimationFrame);
@@ -38,12 +42,13 @@
     return { name, problem, detail };
   }
 
-  /** Load the demo as the wiki's page does, and look for leaves in its picture. */
-  async function demoShowsTrees() {
+  /** Load a demo as the wiki's page does, and look for leaves in its picture. */
+  async function demoShows(primitive) {
     const host = document.body.appendChild(document.createElement('div'));
-    host.dataset.gpuPrimitive = 'tree';
+    host.dataset.gpuPrimitive = primitive;
     try {
-      await import('./demo.mjs');
+      const { watch } = await import('./demo.mjs');
+      watch(host);
       const problem = () => host.querySelector('.gpu-demo-problem');
       while (!problem() && !host.querySelector('.gpu-demo-note')?.textContent) await frame();
       const canvas = host.querySelector('canvas');
@@ -68,13 +73,16 @@
   const results = [];
   try {
     // Loaded here, so that a module that does not parse is reported too.
-    const [{ openDevice }, { createChecks }] = await Promise.all([import('./device.mjs'), import('./tree-check.mjs')]);
+    const { openDevice } = await import('./device.mjs');
     const device = await openDevice();
     const { vendor, architecture, description } = device.adapterInfo ?? {};
     const errors = [];
     device.addEventListener('uncapturederror', ({ error }) => errors.push(error.message));
-    results.push(await run(['The demo shows its trees', demoShowsTrees]));
-    results.push(...await Promise.all((await createChecks(device)).map(run)));
+    for (const primitive of primitives) {
+      const { createChecks } = await import(`./${primitive}-check.mjs`);
+      results.push(await run([`The demo of the ${primitive} shows leaves`, () => demoShows(primitive)]));
+      results.push(...await Promise.all((await createChecks(device)).map(run)));
+    }
     results.push(await run(['The graphics processor reports no error', () => { if (errors.length) throw new Error(errors.join(' ')); }]));
     const held = results.filter(({ problem }) => !problem).length;
     const where = [vendor, architecture, description].filter(Boolean).join(' ') || 'an unnamed graphics processor';
@@ -83,9 +91,9 @@
     summary.textContent = `The checks could not run: ${error.message}`;
     results.push({ name: 'The checks can run', problem: error.message, detail: '' });
   }
-  // gpu-check.mjs opens this page with ?report and waits for the outcome.
-  if (location.search === '?report') {
-    await fetch('/report', { method: 'POST', body: JSON.stringify({ summary: summary.textContent, results }) });
+  // gpu-check.mjs opens this page with ?report= and waits for the outcome there.
+  if (asked.has('report')) {
+    await fetch(asked.get('report'), { method: 'POST', body: JSON.stringify({ summary: summary.textContent, results }) });
   }
 </script>
 </html>

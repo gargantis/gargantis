@@ -134,6 +134,62 @@
   min-width: 0;
 }
 
+/* A slider with two ends is two sliders on one track, of which only the thumbs
+   take the pointer. It has the row's full width, below its label and value. */
+.gpu-demo-row:has(.gpu-demo-range) {
+  grid-template-columns: 1fr auto;
+  gap: 0 0.5rem;
+  padding-top: 0.25rem;
+}
+
+.gpu-demo-range {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1 / -1;
+  height: 1.25rem;
+}
+
+.gpu-demo-range i {
+  position: absolute;
+  inset: 0.5rem 0 auto;
+  height: 0.25rem;
+  border-radius: 1rem;
+  background: linear-gradient(90deg, var(--gray-200) var(--from), var(--color-link) 0 var(--to), var(--gray-200) 0);
+}
+
+.gpu-demo-range input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  background: none;
+  appearance: none;
+  pointer-events: none;
+}
+
+/* The same twice, as a browser drops a rule with a selector it does not know. */
+.gpu-demo-range input::-webkit-slider-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--body-background);
+  border-radius: 50%;
+  background: var(--color-link);
+  appearance: none;
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.gpu-demo-range input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--body-background);
+  border-radius: 50%;
+  background: var(--color-link);
+  pointer-events: auto;
+  cursor: grab;
+}
+
 /* What the Tab key reaches comes to rest below the picture, not behind it. */
 .gpu-demo fieldset *,
 .gpu-demo-note a {

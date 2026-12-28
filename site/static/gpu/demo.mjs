@@ -27,7 +27,11 @@ const nearby = new IntersectionObserver((entries) => {
   }
 }, { rootMargin: '300px' });
 
-for (const host of document.querySelectorAll('[data-gpu-primitive]')) nearby.observe(host);
+for (const host of document.querySelectorAll('[data-gpu-primitive]')) watch(host);
+
+export function watch(host) {
+  nearby.observe(host);
+}
 
 async function start(host) {
   const report = (text) => host.prepend(element('p', { className: 'gpu-demo-problem', role: 'alert', textContent: text }));

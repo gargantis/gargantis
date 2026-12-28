@@ -1,6 +1,8 @@
 // The JavaScript side of tree.wgsl: what a species is made of, and the buffers
 // that one dispatch reads and fills.
 
+import { BRANCH_BYTES, BRANCH_VERTICES, Grower, LEAF_BYTES, LEAF_VERTICES } from './plant.mjs';
+
 /** How many there are. The seed picks its numbers of boughs and twigs from a
  *  range round these. */
 export const COUNTS = [
@@ -22,9 +24,11 @@ export const FORM = [
   { name: 'twig_angle', label: 'Twig angle', least: 0, most: 90, step: 1, unit: '°' },
   { name: 'twig_droop', label: 'Twig droop', least: -2, most: 4, step: 0.05 },
   { name: 'leaf_length', label: 'Leaf length', least: 0.005, most: 0.08, step: 0.001, unit: '%' },
-  { name: 'leaf_width', label: 'Leaf width', least: 0.05, most: 1, unit: '%' },
   { name: 'leaf_angle', label: 'Leaf angle', least: 0, most: 90, step: 1, unit: '°' },
 ];
+
+/** What only the drawing needs, besides the colours. */
+export const LEAF_WIDTH = { name: 'leaf_width', label: 'Leaf width', least: 0.05, most: 1, unit: '%' };
 
 /** How far a seed may stray from that form. The count's share is spent here, in
  *  the ranges; the rest follow FORM in the Species struct. */
@@ -79,15 +83,7 @@ export const SPECIES = {
   },
 };
 
-/** What the vertex shaders draw for each branch and leaf, for the indirect draws. */
-export const BRANCH_VERTICES = 158;
-export const LEAF_VERTICES = 10;
-
-const TREE_BYTES = 48;
-const SPECIES_BYTES = 128;
-const BRANCH_BYTES = 48;
-const LEAF_BYTES = 48;
-const PARTS_PER_GROUP = 64;
+const SPECIES_BYTES = 88;
 
 /** The least and the most branches of a kind that a seed may pick. */
 export function range(species, kind) {
@@ -102,54 +98,33 @@ export function largest(species) {
   return { parts: 1 + boughs, branches: 1 + boughs * (1 + twigs), leaves: boughs * twigs * species.leaves };
 }
 
-export function linearColour(hex) {
+function packSpecies(species) {
+  const floats = new Float32Array(SPECIES_BYTES / 4);
+  const counts = new Uint32Array(floats.buffer);
+  counts.set([...range(species, 'boughs'), ...range(species, 'twigs'), species.leaves]);
+  floats.set([...FORM, ...VARIATION].map(({ name }) => species[name]), 5);
+  return floats;
+}
+
+/** How the trees of a species look: see Look in plant-demo.wgsl. */
+function look(species) {
+  return {
+    bark: linearColour(species.bark),
+    leaf: { colour: linearColour(species.foliage), width: species.leaf_width, swell: 0.8, curl: 0.5, veins: 0 },
+  };
+}
+
+function linearColour(hex) {
   return [1, 3, 5].map((at) => {
     const c = parseInt(hex.slice(at, at + 2), 16) / 255;
     return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
 }
 
-function packSpecies(species) {
-  const floats = new Float32Array(SPECIES_BYTES / 4);
-  const counts = new Uint32Array(floats.buffer);
-  floats.set(linearColour(species.bark), 0);
-  floats.set(linearColour(species.foliage), 4);
-  counts.set([...range(species, 'boughs'), ...range(species, 'twigs'), species.leaves], 8);
-  floats.set([...FORM, ...VARIATION].map(({ name }) => species[name]), 13);
-  return floats;
-}
-
-function packTrees(trees) {
-  const floats = new Float32Array(trees.length * TREE_BYTES / 4);
-  const seeds = new Uint32Array(floats.buffer);
-  trees.forEach((tree, i) => {
-    const at = i * TREE_BYTES / 4;
-    floats.set(tree.position, at);
-    seeds[at + 3] = tree.seed;
-    floats.set(tree.orientation, at + 4);
-    floats.set(tree.dimensions, at + 8);
-  });
-  return floats;
-}
-
 /** Grows trees. After grow(), its buffers hold every branch and leaf, and the
  *  arguments of the two indirect draws that show them. */
-export class TreeGrower {
-  static async create(device, source) {
-    const module = device.createShaderModule({ label: 'tree', code: source });
-    const pipeline = await device.createComputePipelineAsync({
-      label: 'grow trees', layout: 'auto', compute: { module, entryPoint: 'grow' },
-    });
-    return new TreeGrower(device, pipeline);
-  }
-
-  constructor(device, pipeline) {
-    this.device = device;
-    this.pipeline = pipeline;
-    this.buffers = {};
-    this.#fit('species', SPECIES_BYTES, GPUBufferUsage.UNIFORM);
-    this.#fit('draws', 32, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT);
-  }
+export class TreeGrower extends Grower {
+  static shader = 'tree.wgsl';
 
   /** Grow these trees, all of one species, in one dispatch.
    *  A tree is { position, seed, orientation, dimensions }. */
@@ -158,52 +133,23 @@ export class TreeGrower {
     const most = largest(species);
     const room = Math.floor(device.limits.maxStorageBufferBindingSize / Math.max(most.branches * BRANCH_BYTES, most.leaves * LEAF_BYTES));
     if (trees.length > room) throw new RangeError(`This device has room for ${room} trees of this species in one call, not ${trees.length}.`);
-    this.#fit('trees', trees.length * TREE_BYTES);
-    this.#fit('branches', trees.length * most.branches * BRANCH_BYTES);
-    this.#fit('leaves', trees.length * most.leaves * LEAF_BYTES);
+    this.fit('species', SPECIES_BYTES, GPUBufferUsage.UNIFORM);
+    this.fit('branches', trees.length * most.branches * BRANCH_BYTES);
+    this.fit('leaves', trees.length * most.leaves * LEAF_BYTES);
+    this.fit('draws', 32, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT);
     device.queue.writeBuffer(buffers.species, 0, packSpecies(species));
-    device.queue.writeBuffer(buffers.trees, 0, packTrees(trees));
     device.queue.writeBuffer(buffers.draws, 0, new Uint32Array([BRANCH_VERTICES, 0, 0, 0, LEAF_VERTICES, 0, 0, 0]));
-
-    const entries = ['species', 'trees', 'branches', 'leaves', 'draws']
-      .map((name, binding) => ({ binding, resource: { buffer: buffers[name] } }));
-    // The kernel reads how many trees there are from the binding's size.
-    entries[1].resource.size = trees.length * TREE_BYTES;
-
-    const encoder = device.createCommandEncoder({ label: 'grow trees' });
-    const pass = encoder.beginComputePass({ label: 'grow trees' });
-    pass.setPipeline(this.pipeline);
-    pass.setBindGroup(0, device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries }));
-    pass.dispatchWorkgroups(Math.ceil(trees.length * most.parts / PARTS_PER_GROUP));
-    pass.end();
-    device.queue.submit([encoder.finish()]);
+    this.dispatch(trees, ['species', 'plants', 'branches', 'leaves', 'draws'], trees.length * most.parts);
+    this.runs = [{
+      look: look(species),
+      branches: (pass) => pass.drawIndirect(buffers.draws, 0),
+      leaves: (pass) => pass.drawIndirect(buffers.draws, 16),
+    }];
   }
 
   /** How many branches and leaves the last grow() made. */
   async counts() {
     const words = new Uint32Array(await this.read('draws'));
     return { branches: words[1], leaves: words[5] };
-  }
-
-  /** Copy a buffer back from the GPU. */
-  async read(name, bytes = this.buffers[name].size) {
-    const { device } = this;
-    const copy = device.createBuffer({ label: `copy of ${name}`, size: bytes, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
-    const encoder = device.createCommandEncoder({ label: `read ${name}` });
-    encoder.copyBufferToBuffer(this.buffers[name], 0, copy, 0, bytes);
-    device.queue.submit([encoder.finish()]);
-    await copy.mapAsync(GPUMapMode.READ);
-    const data = copy.getMappedRange().slice(0);
-    copy.destroy();
-    return data;
-  }
-
-  /** Make sure a buffer holds this many bytes. A buffer only ever grows. */
-  #fit(name, bytes, usage = GPUBufferUsage.STORAGE) {
-    if (this.buffers[name]?.size >= bytes) return;
-    this.buffers[name]?.destroy();
-    this.buffers[name] = this.device.createBuffer({
-      label: name, size: Math.max(bytes, 48), usage: usage | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
-    });
   }
 }

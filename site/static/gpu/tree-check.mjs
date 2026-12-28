@@ -2,42 +2,22 @@
 // hand. check.html runs these, all at once. A check throws when it fails and may
 // return a line about what it measured.
 
+import {
+  all, createGarden, differences, directionAt, dot, expect, expectInside, expectReal, filled, generator,
+  max, median, min, nearest, randomDimensions, rotated, subtract, unit, upTo, UPRIGHT,
+} from './checks.mjs';
+import { child, pick, scramble } from './plant.mjs';
 import { COUNTS, COUNT_VARIATION, FORM, SPECIES, TreeGrower, VARIATION, largest, range } from './tree.mjs';
 
-const UPRIGHT = [0, 0, 0, 1];
 const SAPLING = { ...SPECIES.Oak, boughs: 12, twigs: 6, leaves: 4 };
 const VARIATIONS = [COUNT_VARIATION, ...VARIATION].map(({ name }) => name);
 
 export async function createChecks(device) {
-  // Reading back from a GPU is mostly waiting, so a few trees grow side by side,
-  // each in the buffers of a grower of its own.
-  const source = await (await fetch(new URL('tree.wgsl', import.meta.url))).text();
-  const first = await TreeGrower.create(device, source);
-  const idle = [first, ...upTo(7, () => new TreeGrower(device, first.pipeline))];
-  const waiting = [];
+  const growTogether = await createGarden(device, TreeGrower);
 
   /** Grow one tree and read it back. */
-  async function grow(species, seed, { position = [0, 0, 0], orientation = UPRIGHT, dimensions = species.dimensions } = {}) {
-    const grower = idle.pop() ?? await new Promise((resolve) => { waiting.push(resolve); });
-    try {
-      grower.grow([{ position, orientation, dimensions, seed }], species);
-      const most = largest(species);
-      const [counts, branches, leaves] = await Promise.all([
-        grower.counts(), ...['branches', 'leaves'].map((name) => grower.read(name, Math.max(most[name], 1) * 48)),
-      ]);
-      const parts = (data, count, name) => upTo(count, (i) => {
-        const f = new Float32Array(data, i * 48, 12);
-        const [a, b, c] = [0, 4, 8].map((at) => [f[at], f[at + 1], f[at + 2]]);
-        return name(a, f[3], b, f[7], c, f[11]);
-      });
-      return {
-        branches: parts(branches, counts.branches, (start, startRadius, bend, endRadius, end, tint) => ({ start, startRadius, bend, endRadius, end, tint })),
-        leaves: parts(leaves, counts.leaves, (base, length, axis, openness, normal, tint) => ({ base, length, axis, openness, normal, tint })),
-      };
-    } finally {
-      if (waiting.length) waiting.shift()(grower);
-      else idle.push(grower);
-    }
+  function grow(species, seed, { position = [0, 0, 0], orientation = UPRIGHT, dimensions = species.dimensions } = {}) {
+    return growTogether([{ position, orientation, dimensions, seed }], species);
   }
 
   return [
@@ -86,20 +66,9 @@ export async function createChecks(device) {
       const random = generator(1);
       const trees = upTo(250, () => ({ species: randomSpecies(random), dimensions: randomDimensions(random), seed: Math.floor(random() * 2 ** 32) }));
       const numbers = await all(trees, async ({ species, dimensions, seed }) => {
-        const { branches, leaves } = await grow(species, seed, { dimensions });
-        const slack = 1e-5 * Math.max(...dimensions);
-        const inside = ([x, y, z], away, floor = away) =>
-          Math.abs(x) + away <= dimensions[0] / 2 + slack && Math.abs(z) + away <= dimensions[2] / 2 + slack &&
-          y - floor >= -slack && y + away <= dimensions[1] + slack;
-        for (const branch of branches) {
-          const { start, bend, end, startRadius } = branch;
-          expect(inside(start, startRadius, isTrunk(branch) ? 0 : startRadius) && inside(bend, startRadius) && inside(end, startRadius),
-            `the branch from ${start} by ${bend} to ${end}, ${startRadius} thick, leaves a box of ${dimensions}`);
-        }
-        for (const { base, length } of leaves) {
-          expect(inside(base, length), `the leaf at ${base}, ${length} long, leaves a box of ${dimensions}`);
-        }
-        return branches.length + leaves.length;
+        const tree = await grow(species, seed, { dimensions });
+        expectInside(tree, dimensions, isTrunk);
+        return tree.branches.length + tree.leaves.length;
       });
       return `${numbers.reduce((a, b) => a + b).toLocaleString('en')} parts of ${trees.length} random trees`;
     }],
@@ -107,28 +76,14 @@ export async function createChecks(device) {
     ['Every part is a real one: finite, of some size, a leaf square to its normal', async () => {
       const random = generator(2);
       const trees = upTo(60, (seed) => ({ species: randomSpecies(random), dimensions: randomDimensions(random), seed }));
-      await all(trees, async ({ species, dimensions, seed }) => {
-        const { branches, leaves } = await grow(species, seed, { dimensions });
-        const isOne = (v) => Math.abs(Math.hypot(...v) - 1) < 1e-3;
-        for (const branch of branches) {
-          expect(Object.values(branch).flat().every(Number.isFinite) && branch.startRadius > 0, `not a branch: ${JSON.stringify(branch)}`);
-        }
-        for (const leaf of leaves) {
-          const { length, axis, normal, openness, tint } = leaf;
-          expect(Object.values(leaf).flat().every(Number.isFinite) && length > 0 && isOne(axis) && isOne(normal) && Math.abs(dot(axis, normal)) < 1e-3 &&
-            openness >= 0 && openness <= 1 && tint >= 0 && tint < 1, `not a leaf: ${JSON.stringify(leaf)}`);
-        }
-      });
+      await all(trees, async ({ species, dimensions, seed }) => expectReal(await grow(species, seed, { dimensions })));
     }],
 
     ['A tree fills most of its box', async () => (await all(Object.entries(SPECIES), async ([name, species]) => {
       const trees = await all(upTo(10, (seed) => seed), (seed) => grow(species, seed));
-      const filled = [0, 1, 2].map((axis) => trees.reduce((sum, { leaves }) => {
-        const reach = leaves.map(({ base }) => base[axis]);
-        return sum + (axis === 1 ? max(reach) : max(reach) - min(reach)) / species.dimensions[axis] / trees.length;
-      }, 0));
-      const shares = `${name} ${filled.map((x) => `${Math.round(100 * x)}%`).join(' × ')}`;
-      expect(filled.every((x) => x > 0.7), `too little: ${shares}`);
+      const across = filled(trees, species.dimensions);
+      const shares = `${name} ${across.map((x) => `${Math.round(100 * x)}%`).join(' × ')}`;
+      expect(across.every((x) => x > 0.7), `too little: ${shares}`);
       return shares;
     })).join(', ')],
 
@@ -220,18 +175,7 @@ function varied(species, variations = {}) {
 
 // Trees as they are read back: in whatever order the GPU finished their parts.
 // A part's tint comes from its place in the tree alone, so it tells which part it
-// is. What follows is child(), draw() and pick() of tree.wgsl once more.
-
-function scramble(n) {
-  let x = n;
-  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
-  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
-  return (x ^ (x >>> 16)) >>> 0;
-}
-
-function child(key, n) {
-  return scramble(key ^ Math.imul(n, 0x9e3779b9));
-}
+// is. tintOf() is draw() of plant.wgsl once more.
 
 function tintOf(place) {
   return (child(place, 1006) >>> 8) / 2 ** 24;
@@ -239,7 +183,6 @@ function tintOf(place) {
 
 /** How many twigs each bough of a tree has, by the arithmetic of pick(). */
 function twigsPicked(species, seed) {
-  const pick = ([least, most], key) => least + (((child(key, 1000) >>> 16) * (most - least + 1)) >>> 16);
   const key = scramble(seed);
   return upTo(pick(range(species, 'boughs'), key), (n) => pick(range(species, 'twigs'), child(key, n + 1)));
 }
@@ -292,7 +235,7 @@ function traits(tree) {
 }
 
 /** How a part stands on a branch: how far along it starts, and the cosines of
- *  its angle to it and of its turn round it, from where beside() of tree.wgsl
+ *  its angle to it and of its turn round it, from where beside() of plant.wgsl
  *  puts turn 0. */
 function standing(start, direction, branch) {
   const { share } = nearest(start, branch);
@@ -314,72 +257,6 @@ function numbers({ branches, leaves }, { point = (p) => p, direction = (d) => d,
 /** Everything about a tree as text. */
 function written({ branches, leaves }) {
   return [...branches, ...leaves].map((part) => Object.values(part).join(' ')).sort().join('\n');
-}
-
-/** By how much two lists of numbers differ, one by one, or Infinity if one list is longer. */
-function differences(a, b) {
-  return a.length === b.length ? a.map((x, i) => Math.abs(x - b[i])) : [Infinity];
-}
-
-function expect(holds, otherwise) {
-  if (!holds) throw new Error(otherwise);
-}
-
-function all(items, act) {
-  return Promise.all(items.map((item) => act(item)));
-}
-
-function upTo(count, make) {
-  return Array.from({ length: count }, (_, i) => make(i));
-}
-
-// Geometry.
-
-function subtract(a, b) { return a.map((x, i) => x - b[i]); }
-function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-function unit(a) { const size = Math.hypot(...a); return a.map((x) => x / size); }
-function min(numbers) { return numbers.reduce((a, b) => Math.min(a, b), Infinity); }
-function max(numbers) { return numbers.reduce((a, b) => Math.max(a, b), -Infinity); }
-function median(numbers) { return numbers.toSorted((a, b) => a - b)[numbers.length >> 1]; }
-
-function rotated([x, y, z], [qx, qy, qz, qw]) {
-  const [tx, ty, tz] = [2 * (qy * z - qz * y), 2 * (qz * x - qx * z), 2 * (qx * y - qy * x)];
-  return [x + qw * tx + qy * tz - qz * ty, y + qw * ty + qz * tx - qx * tz, z + qw * tz + qx * ty - qy * tx];
-}
-
-function pointOn({ start, bend, end }, t) {
-  return start.map((s, i) => (1 - t) ** 2 * s + 2 * t * (1 - t) * bend[i] + t ** 2 * end[i]);
-}
-
-function directionAt({ start, bend, end }, t) {
-  return unit(start.map((s, i) => (1 - t) * (bend[i] - s) + t * (end[i] - bend[i])));
-}
-
-/** How far a point is from a branch, and what share of the way along it that is. */
-function nearest(point, branch) {
-  const away = (t) => Math.hypot(...subtract(point, pointOn(branch, t)));
-  let share = 0;
-  for (let i = 1; i <= 64; i++) if (away(i / 64) < away(share)) share = i / 64;
-  for (let step = 1 / 128; step > 1e-7; step /= 2) {
-    for (const t of [share - step, share + step]) if (t >= 0 && t <= 1 && away(t) < away(share)) share = t;
-  }
-  return { share, away: away(share) };
-}
-
-// Random numbers for the checks, the same on every run (mulberry32).
-
-function generator(seed) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
-
-function randomDimensions(random) {
-  return upTo(3, () => 1 + 19 * random());
 }
 
 /** A species from anywhere the sliders reach, but with half their numbers at
