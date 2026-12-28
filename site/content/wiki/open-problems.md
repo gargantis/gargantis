@@ -260,9 +260,10 @@ Scout](gargantis-scout.md). Either they gain the section or the claim narrows.
 baselining, total order, persona identity. The entries also leave open
 glTF/JSON-3D adoption ([JSON-3D](json-3d.md)), the
 [Gargontology](gargontology.md) itself, correction blending
-([Parameter Stream](parameter-stream.md)), and both how a scene names a GPU
-primitive and how a simulation knows that someone has walked into one
-([GPU Primitives](gpu-primitives.md)). Separately, [Scene Composition
+([Parameter Stream](parameter-stream.md)), and three questions about [GPU
+Primitives](gpu-primitives.md): how a scene names one, how a species says what
+its seeds may vary, and how a simulation knows that someone has walked into one.
+Separately, [Scene Composition
 Protocol](scene-composition-protocol.md) is listed under both *Backbone entries*
 and *Data & streams* — possibly deliberate, but unremarked.
 

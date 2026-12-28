@@ -93,18 +93,21 @@ fn tree(position: vec3f, orientation: vec4f, dimensions: vec3f,
 It is called from a **compute shader**: a program that the GPU runs for its
 results rather than for a picture, many times at once. The last argument splits
 the work. Each run grows one part of one tree, either the trunk or a bough with
-its twigs and leaves, so all parts of all trees grow at the same time.
+its twigs and leaves, so all parts of all trees grow at the same time. The curve
+of a branch and the random numbers come from
+[`plant.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/plant.wgsl),
+which the [bush](#bush) shares.
 
 Each branch, a tapering curve, and each leaf goes into a buffer that stays on
 the GPU. The counters that hand out places in the buffers also tell the GPU how
 many branches and leaves to draw, so drawing needs nothing back from JavaScript.
 The [vertex](vertex.md) shaders of
-[`tree-demo.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/tree-demo.wgsl)
+[`plant-demo.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/plant-demo.wgsl)
 then make a tube of every branch and a blade of every leaf, and no vertex is ever
 stored.
 
 The first oak in the demo grows from 48 bytes, which hold its four arguments, to
-530 branches and 7,904 leaves, which fill 405 kB. The species adds 128 bytes
+530 branches and 7,904 leaves, which fill 405 kB. The species adds 88 bytes
 however many trees share it.
 
 The seed is not the start of a sequence that the function works through. Each
@@ -121,8 +124,7 @@ import { SPECIES, TreeGrower } from './tree.mjs';
 
 const adapter = await navigator.gpu.requestAdapter();
 const device = await adapter.requestDevice();
-const source = await (await fetch('tree.wgsl')).text();
-const grower = await TreeGrower.create(device, source);
+const grower = await TreeGrower.create(device);
 const orientation = [0, 0, 0, 1]; // upright
 grower.grow([
   { position: [0, 0, 0], orientation, dimensions: [9, 9, 9], seed: 1 },
@@ -132,8 +134,8 @@ grower.grow([
 
 After that, `grower.buffers` holds the branches, the leaves and the arguments of
 the two draws that show them.
-[`tree-demo.mjs`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/tree-demo.mjs)
-and `tree-demo.wgsl` put them on the screen.
+[`plant-demo.mjs`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/plant-demo.mjs)
+and `plant-demo.wgsl` put them on the screen.
 
 ### Limits
 
@@ -151,6 +153,92 @@ and `tree-demo.wgsl` put them on the screen.
 - **A distant tree costs as much as a near one.** There is no level of detail
   yet.
 
+## Bush
+
+A bush has no trunk. Stems come from the ground, branches from the stems and
+twigs from the branches; all three are **shoots**. The outermost shoots, its
+**tips**, carry the leaves, and some of them end in a flower. A bush takes the
+same four arguments as a tree and keeps the same promise: nothing leaves its
+box.
+
+<div data-gpu-primitive="bush">
+<p>A live demo stands here on <a href="https://gargantis.com/wiki/gpu-primitives/#bush">gargantis.com</a>. Like the tree's, it needs JavaScript and a browser with WebGPU.</p>
+</div>
+
+### What the species sets
+
+The tree's species holds one typical form and says how far a seed may stray from
+it. The bush's species holds a **range** for each of 30 traits, such as 14 to 20
+stems, and the seed draws a value from each. That gives every bush a character
+of its own: azalea 3 in the demo flowers on more than half of its tips, and
+azalea 5 on a quarter. Each trait has its own draw, so changing one range leaves
+what the seed drew from the others. Which of the two ways suits the protocol is
+**not yet specified**.
+
+| Traits of | What they say |
+|---|---|
+| the crown | where it is widest, how closely its shoots are trimmed and how wild it is |
+| the wood | how many stems, branches and twigs there are; how thick stems are, how they arch and how much of their foot is bare; how long branches are, and how they lean and droop; a colour |
+| the leaves | how many a tip carries; how long, wide and curled they are, where they are widest and how far they stand off their twig; a colour |
+| the flowers | how many tips have one, how large it is and how many petals it has; a colour |
+
+**Trim** at 0% lets shoots poke out of the crown's outline; at 100% they are cut
+back to it, like a clipped hedge. **Wildness** is how much chance there is in
+whatever no trait settles, such as the difference between two leaves. With no
+wildness and every range closed to one value, every seed grows the same bush.
+
+A colour is three traits: hue, chroma (how strong it is) and lightness, as in
+the OKLCH colour space. A range of hues is then as strong in the middle as at its
+ends.
+
+As on the tree, lengths are shares of the height, and a narrow box holds back
+thick stems, long leaves and large flowers. A branch or a twig is measured
+against its parent, and a leaf's width against its length. The demo's species
+are rough likenesses too, except for *Anything*, whose wide ranges show how much
+the function covers.
+
+### How it grows
+
+The function is
+[`bush()` in `bush.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/bush.wgsl).
+It takes one argument more than `tree()`:
+
+```wgsl
+fn bush(position: vec3f, orientation: vec4f, dimensions: vec3f,
+        seed: u32, part: u32, room: vec2u)
+```
+
+Each run grows one shoot, with the leaves and the flower on it. A shoot starts
+on its parent, yet no run waits for another: it works the parents out again, from
+the ground up.
+
+`room` says where the bush's shoots and leaves begin in the buffers. How many
+there will be follows from the seed by whole-number arithmetic, so
+[`bush.mjs`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/bush.mjs)
+knows it before the GPU has grown any, and every part has its place from the
+start. The parts of a tree take the next free place from a counter instead, so
+their order may change from run to run; a bush's never does.
+
+A petal is a leaf of another shape and colour. The first azalea in the demo grows
+from the same 48 bytes as a tree, and 8 more for its room, to 1,095 shoots, 7,560
+leaves and 383 flowers of five petals, which fill 507 kB. The species adds 144
+bytes for 18 of its traits. The other twelve, which shape and colour what has
+grown, are used only to draw it.
+
+From JavaScript, `BushGrower` in `bush.mjs` is used as `TreeGrower` is. What the
+two share is in `plant.wgsl` and
+[`plant.mjs`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/plant.mjs).
+
+### Limits
+
+The tree's limits hold here too, with two differences:
+
+- **One call grows at least 55 bushes** of any species in the demo before their
+  leaves and petals fill the 128 MiB.
+- **Every bush needs two draws**, one for its shoots and one for its leaves and
+  petals, because each has colours of its own. All the trees of a call need two
+  between them.
+
 ## External links
 
 Similar concepts and prior art:
@@ -160,6 +248,7 @@ Similar concepts and prior art:
 * [Creation and Rendering of Realistic Trees](https://doi.org/10.1145/218380.218427) — Weber and Penn, 1995; the method behind Blender's [Sapling Tree Gen](https://docs.blender.org/manual/en/3.6/addons/add_curve/sapling.html)
 * [Real-Time GPU Tree Generation](https://gpuopen.com/download/Real-Time_GPU_Tree_Generation.pdf) — Kuth and others, 2025; a forest grown and drawn anew every frame, with level of detail
 * [SpeedTree](https://en.wikipedia.org/wiki/SpeedTree) — trees and plants for games and films, as a commercial product
+* [Oklab color space](https://en.wikipedia.org/wiki/Oklab_color_space) on Wikipedia — Ottosson, 2020; as OKLCH it gives the hue, chroma and lightness of the bush's colours
 * [Hash Functions for GPU Rendering](https://jcgt.org/published/0009/03/02/) — Jarzynski and Olano, 2020; how to get good random numbers from a hash
 * [WebGPU](https://www.w3.org/TR/webgpu/) and [WGSL](https://www.w3.org/TR/WGSL/) — the specifications; [which browsers have it](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status)
 
