@@ -20,7 +20,8 @@ const HEART = 0.65;
  *    dimensions that suit its species
  *  - say: what to say of the numbers that grower.counts() gives
  *  - groups: makes the controls of what they all share, out of the tools that
- *    this function hands to it */
+ *    this function hands to it
+ *  Returns the stage and the bed of plants on it, for a page that times them. */
 export async function showPlants(host, device, { name, names, grower, SPECIES, most, position, dimensions, size = () => 1, say, groups }) {
   const stage = await Stage.create(device, await readText('stage.wgsl'));
   const bed = await Bed.create(device, stage, grower);
@@ -196,6 +197,7 @@ export async function showPlants(host, device, { name, names, grower, SPECIES, m
   showAll();
   changed();
   stage.fit();
+  return { stage, bed };
 }
 
 function capital(word) {

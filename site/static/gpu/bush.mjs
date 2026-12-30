@@ -36,11 +36,16 @@ export const TRAITS = [
     { name: `${part.toLowerCase()}_chroma`, label: `${part} chroma`, most: 0.25, step: 0.005 },
     { name: `${part.toLowerCase()}_light`, label: `${part} lightness`, least: 0.1, unit: '%' },
   ]),
+
+  // These do again. They come last so that every other trait keeps its number.
+  { name: 'branch_thickness', label: 'Branch radius', least: 0.1, unit: '%' },
+  { name: 'point', label: 'Crown point', unit: '%' },
+  { name: 'hang', label: 'Twig hang', unit: '%' },
 ].map((trait, number) => ({ least: 0, most: 1, number, ...trait }));
 
 const COUNTS = 6;       // the first so many are whole numbers, bloom as a share of 65,536
-const GROWN = 18;       // the first so many go to bush.wgsl
-const SPECIES_BYTES = 8 * GROWN;
+const GROWN = TRAITS.filter(({ number }) => number < 18 || number >= 30);  // go to bush.wgsl, in this order
+const SPECIES_BYTES = 8 * GROWN.length;
 
 /** Rough likenesses, each with the dimensions in metres that suit it. What a
  *  species leaves out is as in the first list, and one number is a range too. */
@@ -122,7 +127,8 @@ export const SPECIES = Object.fromEntries(Object.entries({
   },
 }).map(([name, { dimensions, ...ranges }]) => [name, { dimensions, ...species(ranges) }]));
 
-function species(ranges) {
+/** A whole species out of the ranges that make it different. */
+export function species(ranges) {
   const usual = {
     stems: 14, branches: 9, twigs: 6, leaves: 9, petals: 5, bloom: 0,
     widest: 0.45, trim: 0.4, wild: 0.35, arch: 0.2, bare: 0.25,
@@ -132,6 +138,7 @@ function species(ranges) {
     bark_hue: 60, bark_chroma: 0.04, bark_light: 0.52,
     leaf_hue: 132, leaf_chroma: 0.11, leaf_light: 0.52,
     flower_hue: 355, flower_chroma: 0.17, flower_light: 0.72,
+    branch_thickness: 0.55, point: 0, hang: 0,
   };
   return Object.fromEntries(Object.entries({ ...usual, ...ranges }).map(([name, range]) => [name, [range].flat().length === 2 ? range : [range, range]]));
 }
@@ -247,9 +254,9 @@ export class BushGrower extends Grower {
 function packSpecies(species) {
   const floats = new Float32Array(SPECIES_BYTES / 4);
   const counts = new Uint32Array(floats.buffer);
-  for (const trait of TRAITS.slice(0, GROWN)) {
+  GROWN.forEach((trait, place) => {
     const whole = trait.number < COUNTS;
-    (whole ? counts : floats).set(whole ? wholeRange(species, trait) : species[trait.name], 2 * trait.number);
-  }
+    (whole ? counts : floats).set(whole ? wholeRange(species, trait) : species[trait.name], 2 * place);
+  });
   return floats;
 }

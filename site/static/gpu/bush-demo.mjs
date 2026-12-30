@@ -5,14 +5,14 @@ import { group } from './controls.mjs';
 import { showPlants } from './plant-demo.mjs';
 
 const GROUPS = {
-  'their crowns': ['widest', 'trim', 'wild'],
-  'their wood': ['stems', 'branches', 'twigs', 'arch', 'bare', 'branch_angle', 'branch_length', 'droop', 'thickness', 'bark_hue', 'bark_chroma', 'bark_light'],
+  'their crowns': ['widest', 'point', 'trim', 'wild'],
+  'their wood': ['stems', 'branches', 'twigs', 'arch', 'bare', 'branch_angle', 'branch_length', 'droop', 'hang', 'thickness', 'branch_thickness', 'bark_hue', 'bark_chroma', 'bark_light'],
   'their leaves': ['leaves', 'leaf_length', 'leaf_width', 'leaf_widest', 'leaf_angle', 'leaf_curl', 'leaf_hue', 'leaf_chroma', 'leaf_light'],
   'their flowers': ['bloom', 'petals', 'flower_size', 'flower_hue', 'flower_chroma', 'flower_light'],
 };
 
 export async function show(host, device) {
-  await showPlants(host, device, {
+  return showPlants(host, device, {
     name: 'bush', names: 'bushes', SPECIES, most: 12,
     grower: await BushGrower.create(device),
     position: { least: -10, most: 10, step: 0.05 },
@@ -21,11 +21,17 @@ export async function show(host, device) {
     say: ({ branches, leaves, petals, flowers }) => [
       [branches, 'shoot', 'shoots'], [leaves - petals, 'leaf', 'leaves'], [flowers, 'flower', 'flowers'],
     ],
-    groups: ({ ranged, start, count, reseed }) => Object.entries(GROUPS).map(([title, names], i) => {
-      const traits = names.map((name) => TRAITS.find((trait) => trait.name === name));
-      const first = i ? [] : [start, count, reseed];
-      return group(`All bushes: ${title}`, ...first, ...traits.map((trait) => ranged({ ...trait, track: trackOf(trait) })));
-    }),
+    groups: groupsOf('bushes'),
+  });
+}
+
+/** The controls of the traits, for plants of this name. Some traits may have other
+ *  limits than those of a bush. */
+export function groupsOf(plants, limits = {}) {
+  return ({ ranged, start, count, reseed }) => Object.entries(GROUPS).map(([title, names], i) => {
+    const traits = names.map((name) => ({ ...TRAITS.find((trait) => trait.name === name), ...limits[name] }));
+    const first = i ? [] : [start, count, reseed];
+    return group(`All ${plants}: ${title}`, ...first, ...traits.map((trait) => ranged({ ...trait, track: trackOf(trait) })));
   });
 }
 

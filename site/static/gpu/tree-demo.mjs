@@ -5,7 +5,7 @@ import { showPlants } from './plant-demo.mjs';
 import { COUNTS, COUNT_VARIATION, FORM, LEAF_WIDTH, SPECIES, TreeGrower, VARIATION } from './tree.mjs';
 
 export async function show(host, device) {
-  await showPlants(host, device, {
+  return showPlants(host, device, {
     name: 'tree', names: 'trees', SPECIES, most: 25,
     grower: await TreeGrower.create(device),
     position: { least: -40, most: 40, step: 0.1 },

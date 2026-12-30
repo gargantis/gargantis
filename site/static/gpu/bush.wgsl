@@ -38,6 +38,11 @@ struct Species {
   leaf_length: vec2f,    // at most 0.15 of the narrowest side of the box
   leaf_angle: vec2f,     // away from its twig
   flower_size: vec2f,    // across; at most 0.25 of the narrowest side of the box
+
+  // What a tree needs besides, which is a bush with one stem.
+  branch_thickness: vec2f,  // radius at its foot, as a share of its parent's there
+  point: vec2f,             // 0 rounds the top of the crown, 1 makes it a cone
+  hang: vec2f,              // 0 twigs grow as branches do, 1 they hang straight down
 }
 
 /// One bush: what its seed drew from those ranges, with lengths in metres.
@@ -61,6 +66,9 @@ struct Form {
   leaf_length: f32,
   leaf_angle: f32,
   flower_size: f32,
+  branch_thickness: f32,
+  point: f32,
+  hang: f32,
 
   // The walls that its shoots keep within, so that their leaves and petals stay
   // in the box.
@@ -110,7 +118,7 @@ fn bush(position: vec3f, orientation: vec4f, dimensions: vec3f, seed: u32, part:
     shoot = branch(form, part - form.stems);
   } else {
     let twig = part - form.stems - all_branches;
-    shoot = side_shoot(form, branch(form, twig / form.twigs), 0.06, twig % form.twigs, form.twigs);
+    shoot = side_shoot(form, branch(form, twig / form.twigs), 0.06, form.hang, twig % form.twigs, form.twigs);
   }
   shoot.branch.tint = draw(part, TINT);
   grown_branches[room.x + part] = placed_branch(shoot.branch, position, orientation);
@@ -167,6 +175,10 @@ fn form_of(key: u32, dimensions: vec3f) -> Form {
   form.leaf_length = min(within(species.leaf_length, key, 15u) * dimensions.y, 0.15 * narrowest);
   form.leaf_angle = within(species.leaf_angle, key, 16u);
   form.flower_size = min(within(species.flower_size, key, 17u) * dimensions.y, 0.25 * narrowest);
+  // Traits 18 to 29 reach only the drawing: see TRAITS in bush.mjs.
+  form.branch_thickness = within(species.branch_thickness, key, 30u);
+  form.point = within(species.point, key, 31u);
+  form.hang = within(species.hang, key, 32u);
 
   // A petal starts a little beyond its twig: see petal_on().
   let margin = max(form.thickness, max(LONGEST * form.leaf_length, 0.25 * form.leaf_length + 0.5 * LONGEST * form.flower_size));
@@ -181,11 +193,15 @@ fn within(range: vec2f, key: u32, trait_number: u32) -> f32 {
 
 /// How far out of the crown a point is: 0 at its heart, 1 on its outline. That is
 /// two half-ellipsoids that meet where the crown is widest. The lower one reaches
-/// below the ground, so that a bush does not stand on a point.
+/// below the ground, so that a bush does not stand on a point. The upper one may
+/// be anything between that and a cone.
 fn outline(form: Form, at: vec3f) -> f32 {
   let belt = form.widest * form.high.y;
-  let tall = select(1.4 * belt + 0.01 * form.high.y, form.high.y - belt, at.y > belt);
-  return length(vec3f(at.x / form.high.x, (at.y - belt) / tall, at.z / form.high.z));
+  let above = at.y > belt;
+  let tall = select(1.4 * belt + 0.01 * form.high.y, form.high.y - belt, above);
+  let share = vec3f(at.x / form.high.x, (at.y - belt) / tall, at.z / form.high.z);
+  let cone = length(share.xz) + share.y;
+  return mix(length(share), cone, select(0.0, form.point, above));
 }
 
 // Shoots.
@@ -233,12 +249,13 @@ fn stem(form: Form, i: u32) -> Shoot {
 
 /// The n-th branch of all: every stem has as many.
 fn branch(form: Form, n: u32) -> Shoot {
-  return side_shoot(form, stem(form, n / form.branches), form.bare, n % form.branches, form.branches);
+  return side_shoot(form, stem(form, n / form.branches), form.bare, 0.0, n % form.branches, form.branches);
 }
 
 /// The i-th shoot of `count` on a parent, whose foot stays bare up to a share of
-/// its length. The last one carries on from the parent's tip.
-fn side_shoot(form: Form, parent: Shoot, bare: f32, i: u32, count: u32) -> Shoot {
+/// its length. The last one carries on from the parent's tip. The more a shoot
+/// hangs, the sooner and the further it turns down.
+fn side_shoot(form: Form, parent: Shoot, bare: f32, hang: f32, i: u32, count: u32) -> Shoot {
   let key = child(parent.key, i);
   let last = i + 1u == count;
   let place = select((f32(i) + 0.6 + 0.4 * form.wild * spread(key, PLACE)) / f32(count), 1.0, last);
@@ -250,7 +267,7 @@ fn side_shoot(form: Form, parent: Shoot, bare: f32, i: u32, count: u32) -> Shoot
   let angle = select(form.branch_angle * (1.0 + 0.4 * form.wild * spread(key, ANGLE)), 0.0, last);
   let outward = unit(start - 0.35 * form.high.y * UP);
   let sets_out = unit(leaning(direction_at(parent.branch, along), turn, angle) + 0.3 * outward);
-  let ends_up = unit(sets_out - 1.1 * form.droop * UP + 0.5 * form.wild * wiggle(key, SWAY));
+  let ends_up = mix(unit(sets_out - 1.1 * form.droop * UP + 0.5 * form.wild * wiggle(key, SWAY)), -UP, hang);
 
   // Trimming cuts it at the outline. It also stretches one that falls short, as
   // a clipped bush fills in at its surface.
@@ -264,8 +281,9 @@ fn side_shoot(form: Form, parent: Shoot, bare: f32, i: u32, count: u32) -> Shoot
 
   // It stops short of the walls, but lies down on the ground. Where it starts
   // lower than that, it is no thicker than it is high up.
-  let to_bend = 0.5 * size * sets_out;
-  let to_end = to_bend + 0.5 * size * ends_up;
+  let turns = mix(0.5, 0.1, hang);
+  let to_bend = turns * size * sets_out;
+  let to_end = to_bend + (1.0 - turns) * size * ends_up;
   let walls = vec3f(form.low.x, -1e9, form.low.z);
   let fits = min(room(start, to_bend, walls, form.high), room(start, to_end, walls, form.high));
 
@@ -274,7 +292,7 @@ fn side_shoot(form: Form, parent: Shoot, bare: f32, i: u32, count: u32) -> Shoot
   shoot.branch.start = start;
   shoot.branch.bend = max(start + fits * to_bend, form.low);
   shoot.branch.end = max(start + fits * to_end, form.low);
-  shoot.branch.start_radius = min(radius_at(parent.branch, along) * select(0.55, 1.0, last), start.y);
+  shoot.branch.start_radius = min(radius_at(parent.branch, along) * select(form.branch_thickness, 1.0, last), start.y);
   shoot.branch.end_radius = 0.4 * shoot.branch.start_radius;
   return shoot;
 }

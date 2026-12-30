@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two ways to grow a tree</title>
+<link rel="icon" href="../favicon.svg">
+<style>
+  /* The theme's names, which demo.css uses. */
+  :root {
+    --gray-100: #f8f9fa; --gray-200: #e9ecef; --border-radius: 0.25rem; --body-background: #fff;
+    --color-link: #0055bb; --font-size-smaller: 0.875rem; --font-size-smallest: 0.75rem;
+  }
+  body { margin: 1.5rem auto; max-width: 100rem; padding: 0 1rem; font: 1rem/1.6 system-ui, sans-serif; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(28rem, 1fr)); gap: 1.5rem; align-items: start; }
+  h2 { margin: 0; font-size: 1.1rem; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 0.2rem 0.75rem; border-bottom: 1px solid var(--gray-200); text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+</style>
+<h1>Two ways to grow a tree</h1>
+<p>The same species, seeds and boxes, grown by the tree's own program and by the bush's with one stem.
+  <label>Species <select id="species"></select></label></p>
+<div class="pair">
+  <section><h2>tree.wgsl</h2><div id="tree"></div></section>
+  <section><h2>bush.wgsl, with one stem</h2><div id="bush"></div></section>
+</div>
+<h2>Timings</h2>
+<p id="status" role="status">…</p>
+<button type="button" id="measure" disabled>Time both on this GPU</button>
+<table id="timings"></table>
+
+<script type="module">
+  import { element } from './controls.mjs';
+  import { SPECIES } from './tree.mjs';
+
+  const asked = new URLSearchParams(location.search);
+  const [status, picker, start] = ['status', 'species', 'measure'].map((id) => document.getElementById(id));
+  document.head.append(element('link', { rel: 'stylesheet', href: 'demo.css' }));
+
+  try {
+    const { measure, openTimedDevice, tabulate } = await import('./plant-timing.mjs');
+    const { device, times } = await openTimedDevice();
+    const shown = {};
+    for (const [id, file] of [['tree', './tree-demo.mjs'], ['bush', './bush-tree-demo.mjs']]) {
+      shown[id] = await (await import(file)).show(document.getElementById(id), device);
+    }
+
+    // One picker sets both demos, through their own.
+    picker.append(...Object.keys(SPECIES).map((name) => element('option', { textContent: name })));
+    picker.addEventListener('change', () => {
+      for (const id of ['tree', 'bush']) {
+        const own = document.querySelector(`#${id} select`);
+        own.value = picker.value;
+        own.dispatchEvent(new Event('change'));
+      }
+    });
+    if (asked.has('species')) {
+      picker.value = asked.get('species');
+      picker.dispatchEvent(new Event('change'));
+    }
+
+    start.disabled = !times;
+    status.textContent = times ? 'Not timed yet. It takes about a minute, and this page must stay in sight.' : 'This browser does not let a page time its GPU.';
+    start.addEventListener('click', async () => {
+      start.disabled = true;
+      const report = await measure(device, times, shown, (text) => { status.textContent = text; });
+      status.textContent = `Timed on ${report.gpu}.`;
+      document.getElementById('timings').replaceChildren(...tabulate(report));
+      if (asked.has('report')) await fetch(asked.get('report'), { method: 'POST', body: JSON.stringify(report) });
+      start.disabled = false;
+    });
+    document.body.dataset.ready = 'yes';
+    if (asked.has('measure')) start.click();
+  } catch (error) {
+    status.textContent = error.message;
+    if (asked.has('report')) await fetch(asked.get('report'), { method: 'POST', body: JSON.stringify({ error: error.stack }) });
+    throw error;
+  }
+</script>
+</html>
