@@ -2,7 +2,7 @@
 // what must hold, geometry and random numbers.
 
 import { TRAITS } from './bush.mjs';
-import { MOST_PLANTS, fits } from './plant-demo.mjs';
+import { MOST_PLANTS, fits, metres } from './plant-demo.mjs';
 
 /** Grows plants for the checks. Reading back from a GPU is mostly waiting, so a
  *  few grow side by side, each in the buffers of a grower of its own. */
@@ -70,11 +70,12 @@ export function expectInside({ branches, leaves }, dimensions, stands) {
 /** Fail unless the demo's sliders reach all that these species set, and it has
  *  room for as many plants of each as can be asked for. */
 export function expectShown(table) {
+  const sides = metres(table);
   for (const [name, species] of Object.entries(table)) {
-    for (const { name: trait, least, most } of TRAITS) {
-      const [low, high] = species[trait];
-      expect(least <= low && low <= high && high <= most, `${name} has ${trait} from ${low} to ${high}, but its slider goes from ${least} to ${most}`);
-    }
+    const reaches = (what, [low, high], { least, most }) =>
+      expect(least <= low && low <= high && high <= most, `${name} has ${what} from ${low} to ${high}, but its slider goes from ${least} to ${most}`);
+    for (const trait of TRAITS) reaches(trait.name, species[trait.name], trait);
+    for (const range of species.dimensions) reaches('a dimension', range, sides);
     expect(fits(MOST_PLANTS, species), `there is no room for ${MOST_PLANTS} plants of ${name}`);
   }
 }
@@ -143,6 +144,11 @@ export function generator(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
   };
+}
+
+/** The dimensions in the middle of what a species allows. */
+export function middling({ dimensions }) {
+  return dimensions.map(([least, most]) => (least + most) / 2);
 }
 
 export function randomDimensions(random) {

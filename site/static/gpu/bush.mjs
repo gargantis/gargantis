@@ -66,15 +66,16 @@ const USUAL = {
 export function complete(table, usual = {}) {
   const range = (value) => ([value].flat().length === 2 ? value : [value, value]);
   return Object.fromEntries(Object.entries(table).map(([name, { dimensions, ...own }]) => [name, {
-    dimensions,
+    dimensions: dimensions.map(range),
     ...Object.fromEntries(Object.entries({ ...USUAL, ...usual, ...own }).map(([trait, value]) => [trait, range(value)])),
   }]));
 }
 
-/** Rough likenesses, each with the dimensions in metres that suit it. */
+/** Rough likenesses. The dimensions are in metres: width, height and depth. */
 export const SPECIES = complete({
   Azalea: {
-    dimensions: [1.65, 1.25, 1.65], widest: [0.4, 0.6], trim: [0.6, 0.9], wild: [0.3, 0.5],
+    dimensions: [[1.3, 2], [0.9, 1.6], [1.3, 2]],
+    widest: [0.4, 0.6], trim: [0.6, 0.9], wild: [0.3, 0.5],
     stems: [14, 20], branches: [8, 11], twigs: [5, 7], arch: [-0.4, 0.1], bare: [0.2, 0.35],
     branch_angle: [42, 58], branch_length: [0.42, 0.52], droop: [-0.4, 0], thickness: [0.008, 0.013],
     leaves: [7, 9], leaf_length: [0.036, 0.052], leaf_width: [0.36, 0.48],
@@ -83,14 +84,16 @@ export const SPECIES = complete({
     flower_hue: [340, 380], flower_chroma: [0.12, 0.21], flower_light: [0.64, 0.82],
   },
   Boxwood: {
-    dimensions: [0.95, 0.85, 0.95], widest: [0.4, 0.5], trim: 1, wild: [0.15, 0.3],
+    dimensions: [[0.75, 1.15], [0.6, 1.1], [0.75, 1.15]],
+    widest: [0.4, 0.5], trim: 1, wild: [0.15, 0.3],
     stems: [20, 26], branches: [11, 14], twigs: [7, 9], arch: [-0.2, 0.1], bare: [0.1, 0.2],
     branch_angle: [45, 60], branch_length: [0.5, 0.6], droop: [-0.2, 0], thickness: [0.0094, 0.0141],
     leaves: [8, 10], leaf_length: [0.028, 0.038], leaf_width: [0.5, 0.65], leaf_angle: [45, 60], leaf_curl: [11, 29],
     leaf_hue: [126, 140], leaf_chroma: [0.1, 0.13], leaf_light: [0.44, 0.54],
   },
   Lavender: {
-    dimensions: [0.8, 0.57, 0.8], widest: [0.5, 0.7], trim: [0.2, 0.5], wild: [0.2, 0.4],
+    dimensions: [[0.6, 1], [0.4, 0.75], [0.6, 1]],
+    widest: [0.5, 0.7], trim: [0.2, 0.5], wild: [0.2, 0.4],
     stems: [32, 40], branches: [6, 8], twigs: [3, 4], arch: [0, 0.3], bare: [0.1, 0.2],
     branch_angle: [14, 24], branch_length: [0.4, 0.55], droop: [-0.4, -0.1], thickness: [0.0052, 0.0087],
     bark_hue: 125, bark_light: 0.6,
@@ -100,7 +103,8 @@ export const SPECIES = complete({
     flower_hue: [288, 304], flower_chroma: [0.13, 0.18], flower_light: [0.5, 0.64],
   },
   Spirea: {
-    dimensions: [2.1, 1.3, 2.1], widest: [0.35, 0.55], trim: [0, 0.3], wild: [0.3, 0.5],
+    dimensions: [[1.6, 2.6], [0.9, 1.7], [1.6, 2.6]],
+    widest: [0.35, 0.55], trim: [0, 0.3], wild: [0.3, 0.5],
     stems: [24, 34], branches: [14, 18], twigs: [3, 5], arch: [0.6, 0.9], bare: [0.15, 0.25],
     branch_angle: [40, 60], branch_length: [0.22, 0.3], droop: [0, 0.3], thickness: [0.0038, 0.0062],
     bark_hue: 50,
@@ -110,7 +114,8 @@ export const SPECIES = complete({
     flower_chroma: [0, 0.015], flower_light: [0.94, 0.98],
   },
   Juniper: {
-    dimensions: [1.8, 0.6, 1.8], widest: [0.3, 0.6], trim: [0.2, 0.5], wild: [0.4, 0.6],
+    dimensions: [[1.3, 2.3], [0.4, 0.8], [1.3, 2.3]],
+    widest: [0.3, 0.6], trim: [0.2, 0.5], wild: [0.4, 0.6],
     stems: [18, 24], branches: [12, 16], twigs: [8, 11], arch: [-0.8, -0.4], bare: [0, 0.1],
     branch_angle: [30, 45], branch_length: [0.36, 0.46], droop: [-0.5, -0.1], thickness: [0.0117, 0.0183],
     bark_hue: 45,
@@ -118,14 +123,16 @@ export const SPECIES = complete({
     leaf_hue: [135, 172], leaf_chroma: [0.045, 0.075], leaf_light: [0.5, 0.62],
   },
   Barberry: {
-    dimensions: [1.4, 1.1, 1.4], widest: [0.5, 0.75], trim: [0.1, 0.4], wild: [0.4, 0.6],
+    dimensions: [[1.05, 1.75], [0.75, 1.45], [1.05, 1.75]],
+    widest: [0.5, 0.75], trim: [0.1, 0.4], wild: [0.4, 0.6],
     stems: [20, 28], branches: [12, 16], twigs: [5, 7], arch: [0.2, 0.6], bare: [0.1, 0.25],
     branch_angle: [40, 60], branch_length: [0.28, 0.4], droop: [-0.1, 0.2], thickness: [0.0045, 0.0073],
     leaves: [7, 10], leaf_length: [0.023, 0.032], leaf_width: [0.5, 0.7], leaf_widest: [0.6, 0.7],
     leaf_hue: [8, 40], leaf_chroma: [0.09, 0.13], leaf_light: [0.34, 0.46],
   },
   Sagebrush: {
-    dimensions: [1.3, 0.95, 1.3], widest: [0.5, 0.75], trim: [0.1, 0.4], wild: [0.6, 0.9],
+    dimensions: [[0.95, 1.65], [0.6, 1.3], [0.95, 1.65]],
+    widest: [0.5, 0.75], trim: [0.1, 0.4], wild: [0.6, 0.9],
     stems: [12, 18], branches: [10, 13], twigs: [6, 9], arch: [-0.6, 0], bare: [0.25, 0.4],
     branch_angle: [35, 55], branch_length: [0.38, 0.5], droop: [-0.5, -0.2], thickness: [0.0095, 0.0158],
     bark_chroma: 0.025, bark_light: 0.6,
@@ -133,13 +140,15 @@ export const SPECIES = complete({
     leaf_hue: [118, 150], leaf_chroma: [0.025, 0.05], leaf_light: [0.66, 0.76],
   },
   'Dogwood in winter': {
-    dimensions: [1.4, 1.4, 1.4], widest: [0.75, 0.9], trim: [0, 0.3], wild: [0.3, 0.6],
+    dimensions: [[1.05, 1.75], [0.95, 1.85], [1.05, 1.75]],
+    widest: [0.75, 0.9], trim: [0, 0.3], wild: [0.3, 0.6],
     stems: [18, 30], branches: [5, 8], twigs: [2, 4], arch: [-0.3, 0.1], bare: [0.3, 0.45],
     branch_angle: [22, 34], branch_length: [0.4, 0.5], droop: [-0.6, -0.3], thickness: [0.0043, 0.0064],
     bark_hue: [18, 38], bark_chroma: [0.1, 0.15], bark_light: [0.36, 0.48], leaves: 0,
   },
   Anything: {
-    dimensions: [1.4, 1.05, 1.4], widest: [0.1, 0.85], trim: [0, 1], wild: [0.1, 0.8],
+    dimensions: [[0.7, 2.1], [0.5, 1.6], [0.7, 2.1]],
+    widest: [0.1, 0.85], trim: [0, 1], wild: [0.1, 0.8],
     stems: [9, 26], branches: [7, 14], twigs: [4, 8], arch: [-0.8, 0.9], bare: [0.05, 0.45],
     branch_angle: [25, 65], branch_length: [0.28, 0.52], droop: [-0.6, 0.5], thickness: [0.005, 0.014],
     bark_hue: [30, 90], bark_light: [0.42, 0.64],
@@ -150,7 +159,15 @@ export const SPECIES = complete({
   },
 });
 
-const TRAIT = 2000;  // as in bush.wgsl
+const TRAIT = 2000;       // as in bush.wgsl
+const DIMENSION = 3000;   // the width; the height and the depth follow it. They are drawn only here.
+
+/** The dimensions that a seed draws from the ranges of its species. A bush takes
+ *  them as an argument, so its box is known before it grows, and whoever plants
+ *  it is free to give it another. */
+export function dimensionsOf(species, seed) {
+  return species.dimensions.map((range, axis) => within(range, seed, DIMENSION + axis));
+}
 
 /** A species' range of a whole number, as both sides pick from it. */
 function wholeRange(species, { name }) {
@@ -179,9 +196,12 @@ function totals({ stems, branches, twigs, leaves, petals, bloom }) {
 
 /** What a seed draws from the range of a trait that is no whole number. */
 function drawn(species, seed, name) {
-  const [least, most] = species[name];
-  const { number } = TRAITS.find((trait) => trait.name === name);
-  return least + (most - least) * (child(scramble(seed), TRAIT + number) >>> 8) / 2 ** 24;
+  return within(species[name], seed, TRAIT + TRAITS.find((trait) => trait.name === name).number);
+}
+
+/** What a seed draws from a range for one decision, as bush.wgsl does. */
+function within([least, most], seed, decision) {
+  return least + (most - least) * (child(scramble(seed), decision) >>> 8) / 2 ** 24;
 }
 
 /** How a bush looks: see Look in plant-demo.wgsl. */

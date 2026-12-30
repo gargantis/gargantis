@@ -1,10 +1,10 @@
 // The demo of a primitive that grows plants: a few of one species on the stage,
 // with controls for what one plant has to itself and for what all of them share.
 // Trees and bushes have the same ones. tree-demo.mjs and bush-demo.mjs only say
-// which species there are and how large they get.
+// which species there are.
 
 import { Stage } from './stage.mjs';
-import { BushGrower, TRAITS, largest } from './bush.mjs';
+import { BushGrower, TRAITS, dimensionsOf, largest } from './bush.mjs';
 import { button, element, group, rangeSlider, row, slider } from './controls.mjs';
 import { readText } from './device.mjs';
 import { BRANCH_VERTICES, LEAF_VERTICES } from './plant.mjs';
@@ -15,16 +15,13 @@ import { BRANCH_VERTICES, LEAF_VERTICES } from './plant.mjs';
 export const MOST_PLANTS = 20;
 const MOST_VERTICES = 2.7e7;
 
-/** How large each plant is, as a share of what suits its species. */
-const SIZES = [1, 0.8, 1.15, 0.9, 1.25];
-
 /** A line of sight that passes this near to a plant's middle goes through its
  *  leaves, and one that keeps further off mostly does not: see passing(). */
 const HEART = 0.65;
 
 /** The traits that a species sets, as they are grouped on the page. */
 const GROUPS = {
-  'their crowns': ['widest', 'point', 'trim', 'wild'],
+  'their size and crowns': ['widest', 'point', 'trim', 'wild'],
   'their wood': ['stems', 'branches', 'twigs', 'arch', 'bare', 'branch_angle', 'branch_length', 'droop', 'hang', 'thickness', 'branch_thickness', 'bark_hue', 'bark_chroma', 'bark_light'],
   'their leaves': ['leaves', 'leaf_length', 'leaf_width', 'leaf_widest', 'leaf_angle', 'leaf_curl', 'leaf_hue', 'leaf_chroma', 'leaf_light'],
   'their flowers': ['bloom', 'petals', 'flower_size', 'flower_hue', 'flower_chroma', 'flower_light'],
@@ -36,18 +33,25 @@ export function fits(count, species) {
   return count * (branches * BRANCH_VERTICES + (leaves + petals) * LEAF_VERTICES) <= MOST_VERTICES;
 }
 
+/** The limits of the sliders for dimensions, up to a round number of metres that
+ *  holds all of these species. */
+export function metres(table) {
+  const longest = Math.max(...Object.values(table).flatMap(({ dimensions }) => dimensions.flat()));
+  const most = [1, 2, 5, 10, 20, 50, 100].find((round) => round >= longest);
+  return { least: most / 25, most, step: 0.05, unit: 'm' };
+}
+
 /** Show a kind of plant, which is
  *  - name, names: what one of them is called, and several
- *  - SPECIES: each species they can start from, the first one first
- *  - tallest: how large one can be made, in metres */
-export async function showPlants(host, device, { name, names, SPECIES, tallest }) {
+ *  - SPECIES: each species they can start from, the first one first */
+export async function showPlants(host, device, { name, names, SPECIES }) {
   const stage = await Stage.create(device, await readText('stage.wgsl'));
   const grower = await BushGrower.create(device);
   const bed = await Bed.create(device, stage, grower);
   stage.props.push(bed);
   const [first] = Object.keys(SPECIES);
   bed.species = { ...SPECIES[first] };
-  bed.plants = plant(5, bed.species.dimensions);
+  bed.plants = plant(5, bed.species);
   let full = false;  // whether a slider has stopped because there is no room for more
 
   // The picture: the plants, and at the foot of each a button with its seed.
@@ -103,10 +107,11 @@ export async function showPlants(host, device, { name, names, SPECIES, tallest }
     showing.push(() => { made.value = read(); });
     return made.row;
   };
+  const sides = metres(SPECIES);
   const own = [
-    { field: 'position', labels: ['Position x', 'Position y', 'Position z'], least: -2 * tallest, most: 2 * tallest, step: 0.05, unit: 'm' },
+    { field: 'position', labels: ['Position x', 'Position y', 'Position z'], ...sides, least: -3 * sides.most, most: 3 * sides.most },
     { field: 'angles', labels: ['Yaw', 'Pitch', 'Roll'], least: -180, most: 180, step: 1, unit: '°' },
-    { field: 'dimensions', labels: ['Width', 'Height', 'Depth'], least: tallest / 25, most: tallest, step: 0.05, unit: 'm' },
+    { field: 'dimensions', labels: ['Width', 'Height', 'Depth'], ...sides },
   ].flatMap(({ field, labels, ...limits }) => labels.map((label, axis) =>
     control(slider, { label, ...limits }, () => chosen()[field][axis], (value) => { chosen()[field][axis] = value; })));
   /** Set a trait's range. Its upper end stops where there is no room for more. */
@@ -115,19 +120,39 @@ export async function showPlants(host, device, { name, names, SPECIES, tallest }
     full = !fits(bed.plants.length, upTo(most));
     while (!fits(bed.plants.length, upTo(most))) most -= step;
     bed.species = upTo(most);
-    // The list then says that its species was changed, so that one can be picked again.
+    edit();
+  };
+  /** Set the range of a dimension, and draw that one again for every plant. The
+   *  plants stand as far apart as the widest and deepest need: see plant(). */
+  const resize = (axis, range) => {
+    const spread = axis === 1 ? 1 : range[1] / bed.species.dimensions[axis][1];
+    bed.species = { ...bed.species, dimensions: bed.species.dimensions.with(axis, range) };
+    for (const plant of bed.plants) {
+      plant.dimensions = plant.dimensions.with(axis, dimensionsOf(bed.species, plant.seed)[axis]);
+      plant.position = plant.position.with(axis, plant.position[axis] * spread);
+    }
+    edit();
+    showAll();
+    changed();
+    stage.follow();
+  };
+  /** Let the list say that its species was changed, so that one can be picked again. */
+  const edit = () => {
     if (kind.value !== edited.value) edited.textContent = `${kind.value}, changed`;
     kind.value = edited.value;
   };
+  /** Give a plant another seed, which draws its dimensions as well. */
+  const sow = (plant, seed) => Object.assign(plant, { seed, dimensions: dimensionsOf(bed.species, seed) });
 
   const seed = element('input', { type: 'number', min: 0, max: 0xffffffff, step: 1 });
   seed.addEventListener('input', () => {
-    chosen().seed = Math.min(Math.max(Math.trunc(seed.valueAsNumber) || 0, 0), 0xffffffff);
+    sow(chosen(), Math.min(Math.max(Math.trunc(seed.valueAsNumber) || 0, 0), 0xffffffff));
+    for (const show of showing) show();  // not showAll(), which would write over what is being typed
     showSeeds();
     changed();
   });
   const reseed = (plants) => {
-    for (const plant of plants) plant.seed = Math.floor(Math.random() * 1000);
+    for (const plant of plants) sow(plant, Math.floor(Math.random() * 1000));
     showAll();
     changed();
   };
@@ -135,7 +160,7 @@ export async function showPlants(host, device, { name, names, SPECIES, tallest }
   const kind = element('select', {}, edited, ...Object.keys(SPECIES).map((name) => element('option', { textContent: name })));
   kind.addEventListener('change', () => {
     bed.species = { ...SPECIES[kind.value] };
-    // Its plants have a size of their own, so all they take over is the seeds.
+    // Its plants have dimensions of their own, so all they take over is the seeds.
     replant(bed.plants.length, bed.plants.map(({ seed }) => ({ seed })));
   });
   const number = slider({ label: capital(names), least: 1, most: MOST_PLANTS, step: 1 }, (count) => replant(count, bed.plants));
@@ -149,7 +174,12 @@ export async function showPlants(host, device, { name, names, SPECIES, tallest }
       if (track) for (const show of showing) show();
     });
   };
-  const planting = [row('Start from', kind), number.row, button(`New seeds for all ${names}`, () => reseed(bed.plants))];
+  const sizes = ['Width', 'Height', 'Depth'].map((label, axis) => {
+    const made = rangeSlider({ label, ...sides }, (range) => resize(axis, range));
+    showing.push(() => { made.value = bed.species.dimensions[axis]; });
+    return made.row;
+  });
+  const planting = [row('Start from', kind), number.row, button(`New seeds for all ${names}`, () => reseed(bed.plants)), ...sizes];
   const shared = Object.entries(GROUPS).map(([title, traits], i) => group(`All ${names}: ${title}`, ...(i ? [] : planting),
     ...traits.map((name) => ranged(TRAITS.find((trait) => trait.name === name)))));
 
@@ -168,7 +198,7 @@ export async function showPlants(host, device, { name, names, SPECIES, tallest }
   function replant(count, old) {
     full = !fits(count, bed.species);
     while (!fits(count, bed.species)) count--;
-    bed.plants = plant(count, bed.species.dimensions).map((plant, index) => ({ ...plant, ...old[index] }));
+    bed.plants = plant(count, bed.species, old);
     bed.chosen = Math.min(bed.chosen, count - 1);
     showAll();
     changed();
@@ -177,7 +207,9 @@ export async function showPlants(host, device, { name, names, SPECIES, tallest }
 
   function changed() {
     bed.stale = true;
-    stage.light(bed.plants.flatMap(corners));
+    // Light boxes as large as the species allows, so that new seeds stay in the picture.
+    const most = bed.species.dimensions.map(([, end]) => end);
+    stage.light(bed.plants.flatMap((plant) => corners({ ...plant, dimensions: plant.dimensions.map((side, axis) => Math.max(side, most[axis])) })));
   }
 
   function showAll() {
@@ -323,17 +355,20 @@ class Bed {
 }
 
 /** Plants in staggered rows, the first in the middle of the front one and the
- *  rest beside and behind it, so that one more neither moves nor hides the others. */
-function plant(count, dimensions) {
-  const [across, deep] = [dimensions[0] * 1.1, dimensions[2] * 1.1];
+ *  rest beside and behind it, so that one more neither moves nor hides the
+ *  others. They stand so far apart that no seed grows one into another. What is
+ *  given of the old ones stays as it was. */
+function plant(count, species, old = []) {
+  const [across, , deep] = species.dimensions.map(([, most]) => most);
   const places = [];
   for (let line = 0; line < 5; line++) {
     for (let column = -4; column <= 4; column++) places.push([(column + line % 2 / 2) * across, 0, -line * deep]);
   }
   const away = ([x, , z]) => Math.hypot(x, z);
-  return places.sort((a, b) => away(a) - away(b)).slice(0, count).map((position, index) => ({
-    position, seed: index + 1, angles: [0, 0, 0], dimensions: dimensions.map((side) => side * SIZES[index % SIZES.length]),
-  }));
+  return places.sort((a, b) => away(a) - away(b)).slice(0, count).map((position, index) => {
+    const { seed = index + 1 } = old[index] ?? {};
+    return { position, seed, angles: [0, 0, 0], dimensions: dimensionsOf(species, seed), ...old[index] };
+  });
 }
 
 /** The quaternion that rolls about z, then pitches about x, then yaws about y. */

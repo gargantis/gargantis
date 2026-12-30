@@ -86,7 +86,7 @@ export class Stage {
     });
 
     this.#listen();
-    new ResizeObserver(() => (this.#zoomed ? this.redraw() : this.fit())).observe(this.canvas);
+    new ResizeObserver(() => this.follow()).observe(this.canvas);
     addEventListener('resize', () => this.redraw());  // the browser's own zoom changes the pixels, not the size
   }
 
@@ -128,6 +128,12 @@ export class Stage {
     this.#camera.target = add(add(scale(right, (rightmost - left) / 2), scale(up, (high - low) / 2)), scale(back, depth));
     this.#camera.distance = 1.05 * (eyeDepth - depth);
     this.redraw();
+  }
+
+  /** Fit again, unless someone has zoomed by hand since the last time. */
+  follow() {
+    if (this.#zoomed) this.redraw();
+    else this.fit();
   }
 
   /** Light a set of points, such as the corners of whatever stands on the stage. */

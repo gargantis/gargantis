@@ -4,5 +4,5 @@ import { showPlants } from './plant-demo.mjs';
 import { SPECIES } from './tree.mjs';
 
 export async function show(host, device) {
-  await showPlants(host, device, { name: 'tree', names: 'trees', SPECIES, tallest: 20 });
+  await showPlants(host, device, { name: 'tree', names: 'trees', SPECIES });
 }

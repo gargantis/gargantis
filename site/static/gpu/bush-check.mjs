@@ -2,10 +2,10 @@
 // hand. check.html runs these, all at once. A check throws when it fails and may
 // return a line about what it measured.
 
-import { BushGrower, SPECIES, numbers } from './bush.mjs';
+import { BushGrower, SPECIES, dimensionsOf, numbers } from './bush.mjs';
 import {
   all, createGarden, differences, expect, expectInside, expectReal, expectShown, filled, generator,
-  max, min, nearest, randomDimensions, randomSpecies, rotated, subtract, unit, upTo, UPRIGHT,
+  max, middling, min, nearest, randomDimensions, randomSpecies, rotated, subtract, unit, upTo, UPRIGHT,
 } from './checks.mjs';
 
 const BUDDING = { ...SPECIES.Azalea, stems: [4, 8], branches: [2, 5], twigs: [2, 4], leaves: [2, 4], bloom: [0.3, 0.6] };
@@ -16,7 +16,7 @@ export async function createChecks(device) {
   const growTogether = await createGarden(device, BushGrower);
 
   /** Grow one bush and read it back. */
-  function grow(species, seed, { position = [0, 0, 0], orientation = UPRIGHT, dimensions = species.dimensions } = {}) {
+  function grow(species, seed, { position = [0, 0, 0], orientation = UPRIGHT, dimensions = middling(species) } = {}) {
     return growTogether([{ position, orientation, dimensions, seed }], species);
   }
 
@@ -44,7 +44,7 @@ export async function createChecks(device) {
     ['Bushes that grow together are the ones that grow alone', async () => {
       const species = SPECIES.Anything;
       const seeds = [3, 1, 4, 159];
-      const place = (seed, i) => ({ position: [3 * i, 0, -i], orientation: UPRIGHT, dimensions: species.dimensions, seed });
+      const place = (seed, i) => ({ position: [3 * i, 0, -i], orientation: UPRIGHT, dimensions: middling(species), seed });
       const together = await growTogether(seeds.map(place), species);
       const alone = await all(seeds.map(place), (bush) => growTogether([bush], species));
       const joined = { branches: alone.flatMap(({ branches }) => branches), leaves: alone.flatMap(({ leaves }) => leaves) };
@@ -92,7 +92,7 @@ export async function createChecks(device) {
         const { branches, leaves } = await grow(species, seed);
         return { leaves: leaves.length ? leaves : branches.map(({ end }) => ({ base: end })) };
       });
-      const across = filled(bushes, species.dimensions);
+      const across = filled(bushes, middling(species));
       const shares = `${name} ${across.map((x) => `${Math.round(100 * x)}%`).join(' × ')}`;
       expect(across.every((x) => x > 0.6), `too little: ${shares}`);
       return shares;
@@ -121,7 +121,7 @@ export async function createChecks(device) {
           const petals = leaves.slice(tips.length * 4 + i * 5, tips.length * 4 + i * 5 + 5).map(({ base }) => base);
           expect(petals.every((base) => max(differences(base, petals[0])) < 1e-6), `the petals of flower ${i} are apart`);
           const away = tips.map(({ end }) => Math.hypot(...subtract(end, petals[0])));
-          expect(min(away) < 0.02 * species.dimensions[1], `flower ${i} is ${min(away)} m from any tip`);
+          expect(min(away) < 0.02 * middling(species)[1], `flower ${i} is ${min(away)} m from any tip`);
           return away.indexOf(min(away));
         });
         expect(new Set(bloomed).size === flowers, 'two flowers share a tip');
@@ -142,7 +142,7 @@ export async function createChecks(device) {
     ['Twice the dimensions grow the same bush, twice the size', async () => {
       await all(Object.values(SPECIES), async (species) => {
         const small = await grow(species, 4);
-        const large = await grow(species, 4, { dimensions: species.dimensions.map((x) => 2 * x) });
+        const large = await grow(species, 4, { dimensions: middling(species).map((x) => 2 * x) });
         const off = max(differences(measured(small), measured(large, { point: (p) => p.map((x) => x / 2), length: (x) => x / 2 })));
         expect(off < 1e-3, `a part is ${off} m from where it should be`);
       });
@@ -158,6 +158,16 @@ export async function createChecks(device) {
       const span = (name) => `${min(grown.map((bush) => bush[name]))} to ${max(grown.map((bush) => bush[name]))}`;
       const said = ['stems', 'shoots', 'leaves'].map(span).join(', ');
       expect(said === '3 to 6, 5 to 17, 0 to 24', `stems, shoots and leaves to a stem: ${said}`);
+    }],
+
+    ['A seed draws each dimension from its range, by itself, and seeds use all of it', () => {
+      const dimensions = [[1, 2], [30, 50], [0.6, 0.9]];
+      const drawn = upTo(300, (seed) => dimensionsOf({ dimensions }, seed).map((side, axis) => (side - dimensions[axis][0]) / (dimensions[axis][1] - dimensions[axis][0])));
+      for (const axis of [0, 1, 2]) {
+        const shares = drawn.map((sides) => sides[axis]);
+        expect(min(shares) >= 0 && min(shares) < 0.05 && max(shares) > 0.95 && max(shares) <= 1, `side ${axis} runs from ${min(shares)} to ${max(shares)} of its range`);
+        expect(max(drawn.map((sides) => Math.abs(sides[axis] - sides[(axis + 1) % 3]))) > 0.8, `side ${axis} follows another`);
+      }
     }],
 
     ['The buffers hold a bush of very many parts, and one of too many is refused', async () => {

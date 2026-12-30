@@ -83,6 +83,11 @@ A colour is three traits: hue, chroma (how strong it is) and lightness, as in
 the OKLCH colour space. A range of hues is then as strong in the middle as at its
 ends.
 
+The species also holds a range for each dimension, such as 6.5 to 11.5 m for the
+height of an oak. The seed draws from these before the plant grows, and what it
+draws is passed on as the plant's `dimensions`. The box is therefore still known
+in advance, and a scene may give a plant a size that its seed would not.
+
 Lengths are shares of the plant's height, so a taller tree has a thicker trunk
 and longer leaves. Some are measured against something closer: a branch or a twig
 against its parent, a leaf's width against its length. A narrow box holds back
@@ -137,22 +142,23 @@ its own. No decision depends on how many were made before it, so parts can grow
 in any order, and changing one setting does not reshuffle the rest.
 
 From JavaScript, `BushGrower` in `bush.mjs` packs the arguments and runs the
-shader.
+shader, and `dimensionsOf()` gives the dimensions that a seed draws.
 [`tree.mjs`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/tree.mjs)
 holds the species of trees:
 
 ```js
-import { BushGrower } from './bush.mjs';
+import { BushGrower, dimensionsOf } from './bush.mjs';
 import { SPECIES } from './tree.mjs';
 
 const adapter = await navigator.gpu.requestAdapter();
 const device = await adapter.requestDevice();
 const grower = await BushGrower.create(device);
 const orientation = [0, 0, 0, 1]; // upright
+const { Oak } = SPECIES;
 grower.grow([
-  { position: [0, 0, 0], orientation, dimensions: [9, 9, 9], seed: 1 },
+  { position: [0, 0, 0], orientation, dimensions: dimensionsOf(Oak, 1), seed: 1 },
   { position: [12, 0, 0], orientation, dimensions: [6, 14, 6], seed: 2 },
-], SPECIES.Oak);
+], Oak);
 ```
 
 After that, `grower.buffers` holds the shoots and the leaves, and `grower.runs`
