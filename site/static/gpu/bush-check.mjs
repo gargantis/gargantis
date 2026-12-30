@@ -2,14 +2,15 @@
 // hand. check.html runs these, all at once. A check throws when it fails and may
 // return a line about what it measured.
 
-import { BushGrower, SPECIES, TRAITS, largest, numbers } from './bush.mjs';
+import { BushGrower, SPECIES, numbers } from './bush.mjs';
 import {
-  all, createGarden, differences, expect, expectInside, expectReal, filled, generator,
+  all, createGarden, differences, expect, expectInside, expectReal, expectShown, filled, generator,
   max, min, nearest, randomDimensions, randomSpecies, rotated, subtract, unit, upTo, UPRIGHT,
 } from './checks.mjs';
 
 const BUDDING = { ...SPECIES.Azalea, stems: [4, 8], branches: [2, 5], twigs: [2, 4], leaves: [2, 4], bloom: [0.3, 0.6] };
-const COUNTED = ['stems', 'branches', 'twigs', 'leaves', 'petals', 'bloom'];
+const FEW = { stems: 20, branches: 9, twigs: 6, leaves: 12 };
+const MANY = { stems: [40, 40], branches: [18, 18], twigs: [11, 11], leaves: [12, 12], petals: [12, 12], bloom: [1, 1] };
 
 export async function createChecks(device) {
   const growTogether = await createGarden(device, BushGrower);
@@ -68,7 +69,7 @@ export async function createChecks(device) {
 
     ['No shoot, leaf or petal leaves its box, whatever the species, dimensions and seed', async () => {
       const random = generator(1);
-      const bushes = upTo(200, () => ({ species: randomSpecies(random, TRAITS), dimensions: randomDimensions(random), seed: Math.floor(random() * 2 ** 32) }));
+      const bushes = upTo(200, () => ({ species: randomSpecies(random, FEW), dimensions: randomDimensions(random), seed: Math.floor(random() * 2 ** 32) }));
       const parts = await all(bushes, async ({ species, dimensions, seed }) => {
         const bush = await grow(species, seed, { dimensions });
         const { stems } = numbers(species, seed);
@@ -80,7 +81,7 @@ export async function createChecks(device) {
 
     ['Every part is a real one: finite, of some size, a leaf square to its normal', async () => {
       const random = generator(2);
-      const bushes = upTo(60, (seed) => ({ species: randomSpecies(random, TRAITS), dimensions: randomDimensions(random), seed }));
+      const bushes = upTo(60, (seed) => ({ species: randomSpecies(random, FEW), dimensions: randomDimensions(random), seed }));
       await all([...bushes, ...Object.values(SPECIES).map((species) => ({ species, seed: 6 }))],
         async ({ species, dimensions, seed }) => expectReal(await grow(species, seed, { dimensions })));
     }],
@@ -159,14 +160,15 @@ export async function createChecks(device) {
       expect(said === '3 to 6, 5 to 17, 0 to 24', `stems, shoots and leaves to a stem: ${said}`);
     }],
 
-    ['The buffers hold the largest species, within every GPU\'s limits', async () => {
-      const species = { ...SPECIES.Azalea, ...Object.fromEntries(TRAITS.filter(({ name }) => COUNTED.includes(name)).map(({ name, most }) => [name, [most, most]])) };
-      const most = largest(species);
-      expect(12 * (most.leaves + most.petals) * 48 <= 2 ** 27, `12 bushes need ${12 * (most.leaves + most.petals) * 48} bytes of leaves`);
-      const { branches, leaves } = await grow(species, 1);
+    ['The buffers hold a bush of very many parts, and one of too many is refused', async () => {
+      const { branches, leaves } = await grow({ ...SPECIES.Azalea, ...MANY }, 1);
       expectReal({ branches, leaves: leaves.slice(-1000) });
-      return `up to ${(most.leaves + most.petals).toLocaleString('en')} leaves and petals a bush`;
+      const refusal = await grow({ ...SPECIES.Azalea, ...MANY, branches: [400, 400] }, 1).then(() => 'none', ({ message }) => message);
+      expect(refusal.includes('more than this device allows'), `22 times as many leaves: ${refusal}`);
+      return `${leaves.length.toLocaleString('en')} leaves and petals`;
     }],
+
+    ['The demo\'s sliders reach every species, and it has room for many plants of each', () => expectShown(SPECIES)],
   ];
 }
 

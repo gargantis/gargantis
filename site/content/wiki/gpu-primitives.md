@@ -19,9 +19,9 @@ about the protocol: how a scene would name one, in [JSON-3D](json-3d.md) or the
 
 ## Tree
 
-A tree is a trunk, branches on the trunk, twigs on the branches and leaves on
-the twigs. The meta-parameters describe a **species**, and each seed grows one
-individual of it.
+A tree has one **stem**, its trunk. Branches grow on the stem, twigs on the
+branches and leaves on the twigs; all of these but the leaves are **shoots**. The
+meta-parameters describe a **species**, and each seed grows one individual of it.
 
 <div data-gpu-primitive="tree">
 <p>A live demo stands here on <a href="https://gargantis.com/wiki/gpu-primitives/">gargantis.com</a>. It needs JavaScript and <a href="https://github.com/gpuweb/gpuweb/wiki/Implementation-Status">a browser with WebGPU</a>, the newer way for a web page to use the GPU.</p>
@@ -29,9 +29,9 @@ individual of it.
 
 ## Bush
 
-A bush has several stems where a tree has its trunk, and some of its twigs may
-end in a flower. To the GPU, a tree is a bush with one stem: one function grows
-both, and all that follows holds for either.
+A bush has several stems instead of one, and that is the whole difference. One
+function grows both, so the two demos have the same controls, and all that
+follows holds for either. Twigs of both can end in a flower.
 
 <div data-gpu-primitive="bush">
 <p>A live demo stands here on <a href="https://gargantis.com/wiki/gpu-primitives/#bush">gargantis.com</a>. Like the tree's, it needs JavaScript and a browser with WebGPU.</p>
@@ -57,8 +57,7 @@ Gargantis represents rotation is
 
 ### What the species sets
 
-Stems, branches and twigs are all **shoots**. The outermost shoots of a plant,
-its **tips**, carry the leaves and the flowers.
+The outermost shoots of a plant, its **tips**, carry the leaves and the flowers.
 
 The species holds a **range** for each of 33 traits, such as 14 to 20 stems, and
 the seed draws a value from each. That gives every plant a character of its own:
@@ -173,7 +172,7 @@ and `plant-demo.wgsl` put them on the screen.
   walked into a tree is **not yet specified**.
 - **One call grows a limited number of plants.** Their leaves and petals share
   one buffer, which WebGPU caps at 128 MiB unless the page asks for more. That
-  holds at least 55 plants of any species in the demos, and at least 91 of any
+  holds at least 55 plants of any species in the demos, and at least 82 of any
   tree there.
 - **Every plant needs two draws**, one for its shoots and one for its leaves and
   petals, because each has colours of its own.

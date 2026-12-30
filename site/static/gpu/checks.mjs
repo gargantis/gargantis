@@ -1,6 +1,9 @@
 // What the checks of every plant share: growing one and reading it back, saying
 // what must hold, geometry and random numbers.
 
+import { TRAITS } from './bush.mjs';
+import { MOST_PLANTS, fits } from './plant-demo.mjs';
+
 /** Grows plants for the checks. Reading back from a GPU is mostly waiting, so a
  *  few grow side by side, each in the buffers of a grower of its own. */
 export async function createGarden(device, Grower) {
@@ -61,6 +64,18 @@ export function expectInside({ branches, leaves }, dimensions, stands) {
   });
   for (const { base, length } of leaves) {
     expect(inside(base, length), `the leaf at ${base}, ${length} long, leaves a box of ${dimensions}`);
+  }
+}
+
+/** Fail unless the demo's sliders reach all that these species set, and it has
+ *  room for as many plants of each as can be asked for. */
+export function expectShown(table) {
+  for (const [name, species] of Object.entries(table)) {
+    for (const { name: trait, least, most } of TRAITS) {
+      const [low, high] = species[trait];
+      expect(least <= low && low <= high && high <= most, `${name} has ${trait} from ${low} to ${high}, but its slider goes from ${least} to ${most}`);
+    }
+    expect(fits(MOST_PLANTS, species), `there is no room for ${MOST_PLANTS} plants of ${name}`);
   }
 }
 
@@ -134,12 +149,11 @@ export function randomDimensions(random) {
   return upTo(3, () => 1 + 19 * random());
 }
 
-/** A species from anywhere that the sliders of these traits reach, but with half
- *  their numbers of shoots at most, to stay quick. A third of its ends are at a
- *  slider's end. */
-export function randomSpecies(random, traits) {
-  return Object.fromEntries(traits.map(({ name, least, most, step }) => {
-    const reach = ['stems', 'branches', 'twigs'].includes(name) ? Math.ceil(most / 2) : most;
+/** A species from anywhere that the sliders reach, but with these numbers at
+ *  most, to stay quick. A third of its ends are at a slider's end. */
+export function randomSpecies(random, numbers) {
+  return Object.fromEntries(TRAITS.map(({ name, least, most, step }) => {
+    const reach = numbers[name] ?? most;
     const ends = upTo(2, () => least + (random() < 1 / 3 ? Math.round(random()) : random()) * (reach - least));
     return [name, (step === 1 ? ends.map(Math.round) : ends).sort((a, b) => a - b)];
   }));

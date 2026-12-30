@@ -2,13 +2,13 @@
 // asks of every bush. check.html runs these, all at once. A check throws when it
 // fails and may return a line about what it measured.
 
-import { BushGrower, largest } from './bush.mjs';
+import { BushGrower } from './bush.mjs';
 import {
-  all, createGarden, expect, expectInside, expectReal, filled, generator, randomDimensions, randomSpecies, upTo, UPRIGHT,
+  all, createGarden, expect, expectInside, expectReal, expectShown, filled, generator, randomDimensions, randomSpecies, upTo, UPRIGHT,
 } from './checks.mjs';
-import { SPECIES, TRAITS } from './tree.mjs';
+import { SPECIES } from './tree.mjs';
 
-const COUNTED = ['branches', 'twigs', 'leaves', 'petals', 'bloom'];
+const FEW = { stems: 1, branches: 60, twigs: 10 };
 
 export async function createChecks(device) {
   const growTogether = await createGarden(device, BushGrower);
@@ -23,7 +23,7 @@ export async function createChecks(device) {
       const random = generator(3);
       const trees = [
         ...Object.values(SPECIES).flatMap((species) => upTo(8, (seed) => ({ species, seed }))),
-        ...upTo(100, () => ({ species: randomSpecies(random, TRAITS), dimensions: randomDimensions(random), seed: Math.floor(random() * 2 ** 32) })),
+        ...upTo(100, () => ({ species: randomSpecies(random, FEW), dimensions: randomDimensions(random), seed: Math.floor(random() * 2 ** 32) })),
       ];
       const parts = await all(trees, async (tree) => {
         const grown = await grow(tree);
@@ -42,11 +42,6 @@ export async function createChecks(device) {
       return shares;
     })).join(', ')],
 
-    ['25 of the largest trees fit in the buffers of every GPU', () => {
-      const most = Object.fromEntries(TRAITS.filter(({ name }) => COUNTED.includes(name)).map(({ name, most }) => [name, [most, most]]));
-      const { leaves, petals } = largest({ ...SPECIES.Oak, ...most });
-      expect(25 * (leaves + petals) * 48 <= 2 ** 27, `25 trees need ${25 * (leaves + petals) * 48} bytes of leaves`);
-      return `up to ${(leaves + petals).toLocaleString('en')} leaves and petals a tree`;
-    }],
+    ['The demo\'s sliders reach every species, and it has room for many plants of each', () => expectShown(SPECIES)],
   ];
 }

@@ -1,11 +1,22 @@
 // The demo of a primitive that grows plants: a few of one species on the stage,
 // with controls for what one plant has to itself and for what all of them share.
-// tree-demo.mjs and bush-demo.mjs say what differs from plant to plant.
+// Trees and bushes have the same ones. tree-demo.mjs and bush-demo.mjs only say
+// which species there are and how large they get.
 
 import { Stage } from './stage.mjs';
-import { BushGrower } from './bush.mjs';
+import { BushGrower, TRAITS, largest } from './bush.mjs';
 import { button, element, group, rangeSlider, row, slider } from './controls.mjs';
 import { readText } from './device.mjs';
+import { BRANCH_VERTICES, LEAF_VERTICES } from './plant.mjs';
+
+/** As many plants as can be asked for, and as many vertices as there is room for
+ *  among them. Their leaves then fit in one buffer on every GPU, and a laptop's
+ *  draws the fullest stand in about a fifth of a second. */
+export const MOST_PLANTS = 20;
+const MOST_VERTICES = 2.7e7;
+
+/** How large each plant is, as a share of what suits its species. */
+const SIZES = [1, 0.8, 1.15, 0.9, 1.25];
 
 /** A line of sight that passes this near to a plant's middle goes through its
  *  leaves, and one that keeps further off mostly does not: see passing(). */
@@ -19,23 +30,25 @@ const GROUPS = {
   'their flowers': ['bloom', 'petals', 'flower_size', 'flower_hue', 'flower_chroma', 'flower_light'],
 };
 
+/** Whether there is room for this many plants of a species, whatever their seeds. */
+export function fits(count, species) {
+  const { branches, leaves, petals } = largest(species);
+  return count * (branches * BRANCH_VERTICES + (leaves + petals) * LEAF_VERTICES) <= MOST_VERTICES;
+}
+
 /** Show a kind of plant, which is
  *  - name, names: what one of them is called, and several
  *  - SPECIES: each species they can start from, the first one first
- *  - TRAITS: what a species sets, each with the limits of its slider
- *  - most: how many of them the demo can plant
- *  - position, dimensions: the limits of the sliders for these
- *  - size: optionally, how large the n-th one planted is, as a share of the
- *    dimensions that suit its species
- *  - say: what to say of the numbers of parts that grew */
-export async function showPlants(host, device, { name, names, SPECIES, TRAITS, most, position, dimensions, size = () => 1, say }) {
+ *  - tallest: how large one can be made, in metres */
+export async function showPlants(host, device, { name, names, SPECIES, tallest }) {
   const stage = await Stage.create(device, await readText('stage.wgsl'));
   const grower = await BushGrower.create(device);
   const bed = await Bed.create(device, stage, grower);
   stage.props.push(bed);
   const [first] = Object.keys(SPECIES);
   bed.species = { ...SPECIES[first] };
-  bed.plants = plant(5, bed.species.dimensions, size);
+  bed.plants = plant(5, bed.species.dimensions);
+  let full = false;  // whether a slider has stopped because there is no room for more
 
   // The picture: the plants, and at the foot of each a button with its seed.
   const status = element('p', { className: 'gpu-demo-note', role: 'status' });
@@ -72,9 +85,10 @@ export async function showPlants(host, device, { name, names, SPECIES, TRAITS, m
     const [found] = hearts.length ? hearts.sort((a, b) => a.distance - b.distance) : passes.sort((a, b) => a.miss - b.miss);
     if (found) choose(found.index);
   };
-  bed.ongrow = (counts) => {
-    const parts = say(counts).map(([count, one, more]) => `${count.toLocaleString('en')} ${count === 1 ? one : more}`);
-    const grown = `${new Intl.ListFormat('en').format(parts)}, grown on your graphics processor.`;
+  bed.ongrow = ({ branches, leaves, petals, flowers }) => {
+    const parts = [[branches, 'shoot'], [leaves - petals, 'leaf', 'leaves'], [flowers, 'flower']].filter(([count]) => count)
+      .map(([count, one, more = `${one}s`]) => `${count.toLocaleString('en')} ${count === 1 ? one : more}`);
+    const grown = `${new Intl.ListFormat('en').format(parts)}, grown on your graphics processor.${full ? ' There is no room for more.' : ''}`;
     if (status.textContent !== grown) status.textContent = grown;  // or a screen reader repeats it at every step of a slider
   };
 
@@ -83,19 +97,24 @@ export async function showPlants(host, device, { name, names, SPECIES, TRAITS, m
   const control = (make, limits, read, write) => {
     const made = make(limits, (value) => {
       write(value);
+      made.value = read();  // which may be less than was asked for: see share()
       changed();
     });
     showing.push(() => { made.value = read(); });
     return made.row;
   };
   const own = [
-    { field: 'position', labels: ['Position x', 'Position y', 'Position z'], ...position, unit: 'm' },
+    { field: 'position', labels: ['Position x', 'Position y', 'Position z'], least: -2 * tallest, most: 2 * tallest, step: 0.05, unit: 'm' },
     { field: 'angles', labels: ['Yaw', 'Pitch', 'Roll'], least: -180, most: 180, step: 1, unit: '°' },
-    { field: 'dimensions', labels: ['Width', 'Height', 'Depth'], ...dimensions, unit: 'm' },
+    { field: 'dimensions', labels: ['Width', 'Height', 'Depth'], least: tallest / 25, most: tallest, step: 0.05, unit: 'm' },
   ].flatMap(({ field, labels, ...limits }) => labels.map((label, axis) =>
     control(slider, { label, ...limits }, () => chosen()[field][axis], (value) => { chosen()[field][axis] = value; })));
-  const share = (field, value) => {
-    bed.species[field] = value;
+  /** Set a trait's range. Its upper end stops where there is no room for more. */
+  const share = ({ name, step }, [least, most]) => {
+    const upTo = (end) => ({ ...bed.species, [name]: [Math.min(least, end), end] });
+    full = !fits(bed.plants.length, upTo(most));
+    while (!fits(bed.plants.length, upTo(most))) most -= step;
+    bed.species = upTo(most);
     // The list then says that its species was changed, so that one can be picked again.
     if (kind.value !== edited.value) edited.textContent = `${kind.value}, changed`;
     kind.value = edited.value;
@@ -119,20 +138,20 @@ export async function showPlants(host, device, { name, names, SPECIES, TRAITS, m
     // Its plants have a size of their own, so all they take over is the seeds.
     replant(bed.plants.length, bed.plants.map(({ seed }) => ({ seed })));
   });
-  const number = slider({ label: capital(names), least: 1, most, step: 1 }, (count) => replant(count, bed.plants));
+  const number = slider({ label: capital(names), least: 1, most: MOST_PLANTS, step: 1 }, (count) => replant(count, bed.plants));
 
   // The track of a colour's slider is drawn with the species' other colours, so
   // moving it shows the rest again.
   const ranged = (trait) => {
     const track = trackOf(trait);
     return control(rangeSlider, { ...trait, track: track && (() => track(bed.species)) }, () => bed.species[trait.name], (value) => {
-      share(trait.name, value);
+      share(trait, value);
       if (track) for (const show of showing) show();
     });
   };
   const planting = [row('Start from', kind), number.row, button(`New seeds for all ${names}`, () => reseed(bed.plants))];
   const shared = Object.entries(GROUPS).map(([title, traits], i) => group(`All ${names}: ${title}`, ...(i ? [] : planting),
-    ...traits.map((name) => TRAITS.find((trait) => trait.name === name)).filter(({ least, most }) => least < most).map(ranged)));
+    ...traits.map((name) => ranged(TRAITS.find((trait) => trait.name === name)))));
 
   function chosen() {
     return bed.plants[bed.chosen];
@@ -144,9 +163,12 @@ export async function showPlants(host, device, { name, names, SPECIES, TRAITS, m
     stage.redraw();
   }
 
-  /** Plant this many, and set them to what is given of the old ones. */
+  /** Plant this many, or as many as there is room for, and set them to what is
+   *  given of the old ones. */
   function replant(count, old) {
-    bed.plants = plant(count, bed.species.dimensions, size).map((plant, index) => ({ ...plant, ...old[index] }));
+    full = !fits(count, bed.species);
+    while (!fits(count, bed.species)) count--;
+    bed.plants = plant(count, bed.species.dimensions).map((plant, index) => ({ ...plant, ...old[index] }));
     bed.chosen = Math.min(bed.chosen, count - 1);
     showAll();
     changed();
@@ -302,7 +324,7 @@ class Bed {
 
 /** Plants in staggered rows, the first in the middle of the front one and the
  *  rest beside and behind it, so that one more neither moves nor hides the others. */
-function plant(count, dimensions, size) {
+function plant(count, dimensions) {
   const [across, deep] = [dimensions[0] * 1.1, dimensions[2] * 1.1];
   const places = [];
   for (let line = 0; line < 5; line++) {
@@ -310,7 +332,7 @@ function plant(count, dimensions, size) {
   }
   const away = ([x, , z]) => Math.hypot(x, z);
   return places.sort((a, b) => away(a) - away(b)).slice(0, count).map((position, index) => ({
-    position, seed: index + 1, angles: [0, 0, 0], dimensions: dimensions.map((side) => side * size(index)),
+    position, seed: index + 1, angles: [0, 0, 0], dimensions: dimensions.map((side) => side * SIZES[index % SIZES.length]),
   }));
 }
 

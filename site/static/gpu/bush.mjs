@@ -3,26 +3,26 @@
 
 import { BRANCH_BYTES, BRANCH_VERTICES, Grower, LEAF_BYTES, LEAF_VERTICES, child, pick, scramble } from './plant.mjs';
 
-/** What a species sets, each as the range that its seeds draw from. These are in
- *  the order of the Species struct in bush.wgsl, and a trait's place here also
- *  numbers its draw there. */
+/** What a species sets, each as the range that its seeds draw from, with the
+ *  limits that suit both trees and bushes. These are in the order of the Species
+ *  struct in bush.wgsl, and a trait's place here also numbers its draw there. */
 export const TRAITS = [
   { name: 'stems', label: 'Stems', least: 1, most: 40, step: 1 },
-  { name: 'branches', label: 'Branches per stem', most: 18, step: 1 },
-  { name: 'twigs', label: 'Twigs per branch', most: 11, step: 1 },
-  { name: 'leaves', label: 'Leaves per twig', most: 12, step: 1 },
+  { name: 'branches', label: 'Branches per stem', most: 120, step: 1 },
+  { name: 'twigs', label: 'Twigs per branch', most: 20, step: 1 },
+  { name: 'leaves', label: 'Leaves per twig', most: 30, step: 1 },
   { name: 'petals', label: 'Petals', least: 3, most: 12, step: 1 },
   { name: 'bloom', label: 'Bloom', unit: '%' },
   { name: 'widest', label: 'Crown widest at', most: 0.9, unit: '%' },
   { name: 'trim', label: 'Trim', unit: '%' },
   { name: 'wild', label: 'Wildness', unit: '%' },
   { name: 'arch', label: 'Stem arch', least: -1 },
-  { name: 'bare', label: 'Bare foot', most: 0.8, unit: '%' },
-  { name: 'branch_angle', label: 'Branch angle', least: 5, most: 90, step: 1, unit: '°' },
+  { name: 'bare', label: 'Bare foot', most: 0.9, unit: '%' },
+  { name: 'branch_angle', label: 'Branch angle', least: 5, most: 120, step: 1, unit: '°' },
   { name: 'branch_length', label: 'Branch length', least: 0.1, most: 0.9, unit: '%' },
   { name: 'droop', label: 'Droop', least: -1 },
-  { name: 'thickness', label: 'Stem radius', least: 0.002, most: 0.03, step: 0.0001, unit: '%' },
-  { name: 'leaf_length', label: 'Leaf length', least: 0.01, most: 0.15, step: 0.001, unit: '%' },
+  { name: 'thickness', label: 'Stem radius', least: 0.002, most: 0.05, step: 0.0001, unit: '%' },
+  { name: 'leaf_length', label: 'Leaf length', least: 0.005, most: 0.15, step: 0.001, unit: '%' },
   { name: 'leaf_angle', label: 'Leaf angle', least: 5, most: 90, step: 1, unit: '°' },
   { name: 'flower_size', label: 'Flower size', least: 0.01, most: 0.12, step: 0.001, unit: '%' },
 
@@ -43,7 +43,7 @@ export const TRAITS = [
   { name: 'branch_thickness', label: 'Branch radius', least: 0.1, unit: '%' },
   { name: 'point', label: 'Crown point', unit: '%' },
   { name: 'hang', label: 'Twig hang', unit: '%' },
-].map((trait, number) => ({ least: 0, most: 1, number, ...trait }));
+].map((trait, number) => ({ least: 0, most: 1, step: 0.01, number, ...trait }));
 
 const COUNTS = 6;       // the first so many are whole numbers, bloom as a share of 65,536
 const GROWN = TRAITS.filter(({ drawn }) => !drawn);  // go to bush.wgsl, in this order
