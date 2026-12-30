@@ -1,5 +1,5 @@
-// What tree.mjs and bush.mjs share: the buffers that a plant grows into, and the
-// whole numbers that JavaScript works out exactly as plant.wgsl does.
+// The buffers that plants grow into, and the whole numbers that JavaScript works
+// out exactly as plant.wgsl does. bush.mjs builds on both.
 
 import { readText } from './device.mjs';
 

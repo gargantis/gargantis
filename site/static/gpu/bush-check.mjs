@@ -4,8 +4,8 @@
 
 import { BushGrower, SPECIES, TRAITS, largest, numbers } from './bush.mjs';
 import {
-  all, createGarden, differences, directionAt, dot, expect, expectInside, expectReal, filled, generator,
-  max, min, nearest, randomDimensions, rotated, subtract, unit, upTo, UPRIGHT,
+  all, createGarden, differences, expect, expectInside, expectReal, filled, generator,
+  max, min, nearest, randomDimensions, randomSpecies, rotated, subtract, unit, upTo, UPRIGHT,
 } from './checks.mjs';
 
 const BUDDING = { ...SPECIES.Azalea, stems: [4, 8], branches: [2, 5], twigs: [2, 4], leaves: [2, 4], bloom: [0.3, 0.6] };
@@ -68,7 +68,7 @@ export async function createChecks(device) {
 
     ['No shoot, leaf or petal leaves its box, whatever the species, dimensions and seed', async () => {
       const random = generator(1);
-      const bushes = upTo(200, () => ({ species: randomSpecies(random), dimensions: randomDimensions(random), seed: Math.floor(random() * 2 ** 32) }));
+      const bushes = upTo(200, () => ({ species: randomSpecies(random, TRAITS), dimensions: randomDimensions(random), seed: Math.floor(random() * 2 ** 32) }));
       const parts = await all(bushes, async ({ species, dimensions, seed }) => {
         const bush = await grow(species, seed, { dimensions });
         const { stems } = numbers(species, seed);
@@ -80,7 +80,7 @@ export async function createChecks(device) {
 
     ['Every part is a real one: finite, of some size, a leaf square to its normal', async () => {
       const random = generator(2);
-      const bushes = upTo(60, (seed) => ({ species: randomSpecies(random), dimensions: randomDimensions(random), seed }));
+      const bushes = upTo(60, (seed) => ({ species: randomSpecies(random, TRAITS), dimensions: randomDimensions(random), seed }));
       await all([...bushes, ...Object.values(SPECIES).map((species) => ({ species, seed: 6 }))],
         async ({ species, dimensions, seed }) => expectReal(await grow(species, seed, { dimensions })));
     }],
@@ -192,14 +192,4 @@ function measured({ branches, leaves }, { point = (p) => p, direction = (d) => d
     ...branches.map((b) => [...point(b.start), ...point(b.bend), ...point(b.end), length(b.startRadius), length(b.endRadius)]),
     ...leaves.map((l) => [...point(l.base), ...direction(l.axis), ...direction(l.normal), length(l.length), l.openness]),
   ].flat();
-}
-
-/** A species from anywhere the sliders reach, but with half their numbers of
- *  shoots at most, to stay quick. A third of its ends are at a slider's end. */
-function randomSpecies(random) {
-  return Object.fromEntries(TRAITS.map(({ name, least, most, step }) => {
-    const reach = ['stems', 'branches', 'twigs'].includes(name) ? Math.ceil(most / 2) : most;
-    const ends = upTo(2, () => least + (random() < 1 / 3 ? Math.round(random()) : random()) * (reach - least));
-    return [name, (step === 1 ? ends.map(Math.round) : ends).sort((a, b) => a - b)];
-  }));
 }

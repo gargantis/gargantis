@@ -13,7 +13,7 @@ export async function createGarden(device, Grower) {
     const grower = idle.pop() ?? await new Promise((resolve) => { waiting.push(resolve); });
     try {
       grower.grow(plants, species);
-      const counts = await grower.counts();
+      const counts = grower.total;
       const [branches, leaves] = await Promise.all(['branches', 'leaves'].map((name) => grower.read(name, Math.max(counts[name], 1) * 48)));
       const parts = (data, count, name) => upTo(count, (i) => {
         const f = new Float32Array(data, i * 48, 12);
@@ -97,7 +97,6 @@ export function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 export function unit(a) { const size = Math.hypot(...a); return a.map((x) => x / size); }
 export function min(numbers) { return numbers.reduce((a, b) => Math.min(a, b), Infinity); }
 export function max(numbers) { return numbers.reduce((a, b) => Math.max(a, b), -Infinity); }
-export function median(numbers) { return numbers.toSorted((a, b) => a - b)[numbers.length >> 1]; }
 
 export function rotated([x, y, z], [qx, qy, qz, qw]) {
   const [tx, ty, tz] = [2 * (qy * z - qz * y), 2 * (qz * x - qx * z), 2 * (qx * y - qy * x)];
@@ -106,10 +105,6 @@ export function rotated([x, y, z], [qx, qy, qz, qw]) {
 
 export function pointOn({ start, bend, end }, t) {
   return start.map((s, i) => (1 - t) ** 2 * s + 2 * t * (1 - t) * bend[i] + t ** 2 * end[i]);
-}
-
-export function directionAt({ start, bend, end }, t) {
-  return unit(start.map((s, i) => (1 - t) * (bend[i] - s) + t * (end[i] - bend[i])));
 }
 
 /** How far a point is from a branch, and what share of the way along it that is. */
@@ -137,4 +132,15 @@ export function generator(seed) {
 
 export function randomDimensions(random) {
   return upTo(3, () => 1 + 19 * random());
+}
+
+/** A species from anywhere that the sliders of these traits reach, but with half
+ *  their numbers of shoots at most, to stay quick. A third of its ends are at a
+ *  slider's end. */
+export function randomSpecies(random, traits) {
+  return Object.fromEntries(traits.map(({ name, least, most, step }) => {
+    const reach = ['stems', 'branches', 'twigs'].includes(name) ? Math.ceil(most / 2) : most;
+    const ends = upTo(2, () => least + (random() < 1 / 3 ? Math.round(random()) : random()) * (reach - least));
+    return [name, (step === 1 ? ends.map(Math.round) : ends).sort((a, b) => a - b)];
+  }));
 }

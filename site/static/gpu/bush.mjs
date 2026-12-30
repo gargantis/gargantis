@@ -27,15 +27,17 @@ export const TRAITS = [
   { name: 'flower_size', label: 'Flower size', least: 0.01, most: 0.12, step: 0.001, unit: '%' },
 
   // These do not reach bush.wgsl: only the drawing needs them.
-  { name: 'leaf_width', label: 'Leaf width', least: 0.05, most: 1, unit: '%' },
-  { name: 'leaf_widest', label: 'Leaf widest at', least: 0.15, most: 0.85, unit: '%' },
-  { name: 'leaf_curl', label: 'Leaf curl', least: -60, most: 115, step: 1, unit: '°' },
-  ...['Bark', 'Leaf', 'Flower'].flatMap((part) => [
-    // A hue beyond 360° lets a range of flowers run through red.
-    { name: `${part.toLowerCase()}_hue`, label: `${part} hue`, most: part === 'Flower' ? 720 : 360, step: 1, unit: '°' },
-    { name: `${part.toLowerCase()}_chroma`, label: `${part} chroma`, most: 0.25, step: 0.005 },
-    { name: `${part.toLowerCase()}_light`, label: `${part} lightness`, least: 0.1, unit: '%' },
-  ]),
+  ...[
+    { name: 'leaf_width', label: 'Leaf width', least: 0.05, most: 1, unit: '%' },
+    { name: 'leaf_widest', label: 'Leaf widest at', least: 0.15, most: 0.85, unit: '%' },
+    { name: 'leaf_curl', label: 'Leaf curl', least: -60, most: 115, step: 1, unit: '°' },
+    ...['Bark', 'Leaf', 'Flower'].flatMap((part) => [
+      // A hue beyond 360° lets a range of flowers run through red.
+      { name: `${part.toLowerCase()}_hue`, label: `${part} hue`, most: part === 'Flower' ? 720 : 360, step: 1, unit: '°' },
+      { name: `${part.toLowerCase()}_chroma`, label: `${part} chroma`, most: 0.25, step: 0.005 },
+      { name: `${part.toLowerCase()}_light`, label: `${part} lightness`, least: 0.1, unit: '%' },
+    ]),
+  ].map((trait) => ({ ...trait, drawn: true })),
 
   // These do again. They come last so that every other trait keeps its number.
   { name: 'branch_thickness', label: 'Branch radius', least: 0.1, unit: '%' },
@@ -44,12 +46,33 @@ export const TRAITS = [
 ].map((trait, number) => ({ least: 0, most: 1, number, ...trait }));
 
 const COUNTS = 6;       // the first so many are whole numbers, bloom as a share of 65,536
-const GROWN = TRAITS.filter(({ number }) => number < 18 || number >= 30);  // go to bush.wgsl, in this order
+const GROWN = TRAITS.filter(({ drawn }) => !drawn);  // go to bush.wgsl, in this order
 const SPECIES_BYTES = 8 * GROWN.length;
 
-/** Rough likenesses, each with the dimensions in metres that suit it. What a
- *  species leaves out is as in the first list, and one number is a range too. */
-export const SPECIES = Object.fromEntries(Object.entries({
+const USUAL = {
+  stems: 14, branches: 9, twigs: 6, leaves: 9, petals: 5, bloom: 0,
+  widest: 0.45, trim: 0.4, wild: 0.35, arch: 0.2, bare: 0.25,
+  branch_angle: 48, branch_length: 0.42, droop: 0, thickness: 0.01,
+  leaf_length: 0.0375, leaf_angle: 52, flower_size: 0.0333,
+  leaf_width: 0.5, leaf_widest: 0.45, leaf_curl: 29,
+  bark_hue: 60, bark_chroma: 0.04, bark_light: 0.52,
+  leaf_hue: 132, leaf_chroma: 0.11, leaf_light: 0.52,
+  flower_hue: 355, flower_chroma: 0.17, flower_light: 0.72,
+  branch_thickness: 0.55, point: 0, hang: 0,
+};
+
+/** Whole species, each out of what sets it apart. What it leaves out is as in
+ *  `usual`, or else as in USUAL, and one number is a range too. */
+export function complete(table, usual = {}) {
+  const range = (value) => ([value].flat().length === 2 ? value : [value, value]);
+  return Object.fromEntries(Object.entries(table).map(([name, { dimensions, ...own }]) => [name, {
+    dimensions,
+    ...Object.fromEntries(Object.entries({ ...USUAL, ...usual, ...own }).map(([trait, value]) => [trait, range(value)])),
+  }]));
+}
+
+/** Rough likenesses, each with the dimensions in metres that suit it. */
+export const SPECIES = complete({
   Azalea: {
     dimensions: [1.65, 1.25, 1.65], widest: [0.4, 0.6], trim: [0.6, 0.9], wild: [0.3, 0.5],
     stems: [14, 20], branches: [8, 11], twigs: [5, 7], arch: [-0.4, 0.1], bare: [0.2, 0.35],
@@ -125,23 +148,7 @@ export const SPECIES = Object.fromEntries(Object.entries({
     bloom: [0, 0.8], flower_size: [0.029, 0.067], petals: [4, 9],
     flower_hue: [270, 460], flower_chroma: [0.02, 0.2], flower_light: [0.62, 0.95],
   },
-}).map(([name, { dimensions, ...ranges }]) => [name, { dimensions, ...species(ranges) }]));
-
-/** A whole species out of the ranges that make it different. */
-export function species(ranges) {
-  const usual = {
-    stems: 14, branches: 9, twigs: 6, leaves: 9, petals: 5, bloom: 0,
-    widest: 0.45, trim: 0.4, wild: 0.35, arch: 0.2, bare: 0.25,
-    branch_angle: 48, branch_length: 0.42, droop: 0, thickness: 0.01,
-    leaf_length: 0.0375, leaf_angle: 52, flower_size: 0.0333,
-    leaf_width: 0.5, leaf_widest: 0.45, leaf_curl: 29,
-    bark_hue: 60, bark_chroma: 0.04, bark_light: 0.52,
-    leaf_hue: 132, leaf_chroma: 0.11, leaf_light: 0.52,
-    flower_hue: 355, flower_chroma: 0.17, flower_light: 0.72,
-    branch_thickness: 0.55, point: 0, hang: 0,
-  };
-  return Object.fromEntries(Object.entries({ ...usual, ...ranges }).map(([name, range]) => [name, [range].flat().length === 2 ? range : [range, range]]));
-}
+});
 
 const TRAIT = 2000;  // as in bush.wgsl
 
@@ -207,10 +214,13 @@ function linearColour(light, chroma, hue) {
   ].map((x) => Math.min(Math.max(x, 0), 1));
 }
 
-/** Grows bushes. After grow(), its buffers hold every branch and leaf, bush by
- *  bush, and a bush's petals come after its leaves. */
+/** Grows bushes and trees. After grow(), its buffers hold every branch and leaf,
+ *  bush by bush, and a bush's petals come after its leaves. */
 export class BushGrower extends Grower {
   static shader = 'bush.wgsl';
+
+  /** How many parts the last grow() made. The petals are among the leaves. */
+  total = { branches: 0, leaves: 0, petals: 0, flowers: 0 };
 
   /** Grow these bushes, all of one species, in one dispatch.
    *  A bush is { position, seed, orientation, dimensions }. */
@@ -243,11 +253,6 @@ export class BushGrower extends Grower {
     device.queue.writeBuffer(buffers.species, 0, packSpecies(species));
     device.queue.writeBuffer(buffers.rooms, 0, new Uint32Array(rooms));
     this.dispatch(bushes, ['species', 'plants', 'rooms', 'branches', 'leaves'], bushes.length * largest(species).branches);
-  }
-
-  /** How many parts the last grow() made. The petals are among the leaves. */
-  async counts() {
-    return this.total;
   }
 }
 

@@ -1,4 +1,4 @@
-// bush(): a bush, grown on the GPU.
+// bush(): a bush or a tree, grown on the GPU.
 //
 // A placement and a seed go in; branches and leaves come out, with petals among
 // the leaves. The species gives a range for every trait, and every bush of a
@@ -6,11 +6,12 @@
 // then says where each shoot goes: equal seeds grow equal bushes.
 //
 // A bush is stems from the ground, branches on the stems, twigs on the branches
-// and leaves on the twigs, some of which end in a flower. All but the leaves and
-// flowers are shoots, and the outermost shoots are the tips. It grows in a frame
-// of its own, foot at the origin and y up, in a box of the given dimensions that
-// no part leaves. The orientation and the position then carry the finished parts
-// into the world. The branches and leaves are those of plant.wgsl.
+// and leaves on the twigs, some of which end in a flower. A tree is a bush with
+// one stem, its trunk. All but the leaves and flowers are shoots, and the
+// outermost shoots are the tips. It grows in a frame of its own, foot at the
+// origin and y up, in a box of the given dimensions that no part leaves. The
+// orientation and the position then carry the finished parts into the world. The
+// branches and leaves are those of plant.wgsl.
 //
 // The form is a cut-down Weber-Penn tree: each shoot follows from its parent and
 // its own key alone, so every shoot of every bush grows at the same time.
@@ -39,7 +40,7 @@ struct Species {
   leaf_angle: vec2f,     // away from its twig
   flower_size: vec2f,    // across; at most 0.25 of the narrowest side of the box
 
-  // What a tree needs besides, which is a bush with one stem.
+  // What trees need besides.
   branch_thickness: vec2f,  // radius at its foot, as a share of its parent's there
   point: vec2f,             // 0 rounds the top of the crown, 1 makes it a cone
   hang: vec2f,              // 0 twigs grow as branches do, 1 they hang straight down
@@ -221,8 +222,9 @@ fn stem(form: Form, i: u32) -> Shoot {
   let lean = sqrt(1.0 - rise * rise);
   let out = heading(f32(i) * GOLDEN_TURN + loose(form) * draw(form.key, FIRST_TURN) + 0.13 * form.wild * spread(key, TURN));
 
-  // It stops short of the outline by what its branches and twigs add.
-  let next = select(0.0, 0.65 * form.branch_length, form.branches > 0u);
+  // It stops short of the outline by what its branches and twigs add, which is
+  // less where the crown comes to a point.
+  let next = select(0.0, 0.65 * form.branch_length, form.branches > 0u) * (1.0 - 0.7 * form.point);
   let beyond = next * (1.0 + select(0.0, next, form.twigs > 0u));
   let reach = (1.0 - 0.4 * form.wild * lean * draw(key, SIZE)) / (1.0 + beyond);
   let belt = form.widest * form.high.y;
@@ -269,12 +271,12 @@ fn side_shoot(form: Form, parent: Shoot, bare: f32, hang: f32, i: u32, count: u3
   let sets_out = unit(leaning(direction_at(parent.branch, along), turn, angle) + 0.3 * outward);
   let ends_up = mix(unit(sets_out - 1.1 * form.droop * UP + 0.5 * form.wild * wiggle(key, SWAY)), -UP, hang);
 
-  // Trimming cuts it at the outline. It also stretches one that falls short, as
-  // a clipped bush fills in at its surface.
+  // Trimming cuts it at the outline, on the way it heads. It also stretches one
+  // that falls short, as a clipped bush fills in at its surface.
   var size = distance(parent.branch.start, parent.branch.end) * form.branch_length
     * (1.0 - 0.35 * place) * (1.0 - 0.5 * form.wild * draw(key, SIZE));
   let inner = outline(form, start);
-  let outer = outline(form, start + size * sets_out);
+  let outer = outline(form, start + size * mix(sets_out, -UP, hang));
   if (outer > inner) {
     size *= mix(1.0, clamp((1.0 - inner) / (outer - inner), 0.12, 1.5), form.trim);
   }

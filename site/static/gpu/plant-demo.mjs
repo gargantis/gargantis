@@ -3,6 +3,7 @@
 // tree-demo.mjs and bush-demo.mjs say what differs from plant to plant.
 
 import { Stage } from './stage.mjs';
+import { BushGrower } from './bush.mjs';
 import { button, element, group, rangeSlider, row, slider } from './controls.mjs';
 import { readText } from './device.mjs';
 
@@ -10,20 +11,26 @@ import { readText } from './device.mjs';
  *  leaves, and one that keeps further off mostly does not: see passing(). */
 const HEART = 0.65;
 
+/** The traits that a species sets, as they are grouped on the page. */
+const GROUPS = {
+  'their crowns': ['widest', 'point', 'trim', 'wild'],
+  'their wood': ['stems', 'branches', 'twigs', 'arch', 'bare', 'branch_angle', 'branch_length', 'droop', 'hang', 'thickness', 'branch_thickness', 'bark_hue', 'bark_chroma', 'bark_light'],
+  'their leaves': ['leaves', 'leaf_length', 'leaf_width', 'leaf_widest', 'leaf_angle', 'leaf_curl', 'leaf_hue', 'leaf_chroma', 'leaf_light'],
+  'their flowers': ['bloom', 'petals', 'flower_size', 'flower_hue', 'flower_chroma', 'flower_light'],
+};
+
 /** Show a kind of plant, which is
  *  - name, names: what one of them is called, and several
- *  - grower: what grows them
  *  - SPECIES: each species they can start from, the first one first
+ *  - TRAITS: what a species sets, each with the limits of its slider
  *  - most: how many of them the demo can plant
  *  - position, dimensions: the limits of the sliders for these
  *  - size: optionally, how large the n-th one planted is, as a share of the
  *    dimensions that suit its species
- *  - say: what to say of the numbers that grower.counts() gives
- *  - groups: makes the controls of what they all share, out of the tools that
- *    this function hands to it
- *  Returns the stage and the bed of plants on it, for a page that times them. */
-export async function showPlants(host, device, { name, names, grower, SPECIES, most, position, dimensions, size = () => 1, say, groups }) {
+ *  - say: what to say of the numbers of parts that grew */
+export async function showPlants(host, device, { name, names, SPECIES, TRAITS, most, position, dimensions, size = () => 1, say }) {
   const stage = await Stage.create(device, await readText('stage.wgsl'));
+  const grower = await BushGrower.create(device);
   const bed = await Bed.create(device, stage, grower);
   stage.props.push(bed);
   const [first] = Object.keys(SPECIES);
@@ -114,29 +121,18 @@ export async function showPlants(host, device, { name, names, grower, SPECIES, m
   });
   const number = slider({ label: capital(names), least: 1, most, step: 1 }, (count) => replant(count, bed.plants));
 
-  const tools = {
-    /** A slider for something the species sets. */
-    shared: (field) => control(slider, field, () => bed.species[field.name], (value) => share(field.name, value)),
-    /** One for a range that it sets. The track of a colour is drawn with the
-     *  species' other colours, so the rest is shown again. */
-    ranged: (field) => control(rangeSlider, { ...field, track: field.track && (() => field.track(bed.species)) },
-      () => bed.species[field.name], (value) => {
-        share(field.name, value);
-        if (field.track) for (const show of showing) show();
-      }),
-    colour: (field, label) => {
-      const input = element('input', { type: 'color' });
-      input.addEventListener('input', () => {
-        share(field, input.value);
-        changed();
-      });
-      showing.push(() => { input.value = bed.species[field]; });
-      return row(label, input);
-    },
-    start: row('Start from', kind),
-    count: number.row,
-    reseed: button(`New seeds for all ${names}`, () => reseed(bed.plants)),
+  // The track of a colour's slider is drawn with the species' other colours, so
+  // moving it shows the rest again.
+  const ranged = (trait) => {
+    const track = trackOf(trait);
+    return control(rangeSlider, { ...trait, track: track && (() => track(bed.species)) }, () => bed.species[trait.name], (value) => {
+      share(trait.name, value);
+      if (track) for (const show of showing) show();
+    });
   };
+  const planting = [row('Start from', kind), number.row, button(`New seeds for all ${names}`, () => reseed(bed.plants))];
+  const shared = Object.entries(GROUPS).map(([title, traits], i) => group(`All ${names}: ${title}`, ...(i ? [] : planting),
+    ...traits.map((name) => TRAITS.find((trait) => trait.name === name)).filter(({ least, most }) => least < most).map(ranged)));
 
   function chosen() {
     return bed.plants[bed.chosen];
@@ -187,7 +183,7 @@ export async function showPlants(host, device, { name, names, grower, SPECIES, m
     element('p', { className: 'gpu-demo-note', textContent: `Drag to turn the view. Click a ${name} or its seed to choose it, then + to see it up close.` }),
     element('div', { className: 'gpu-demo-controls' },
       group(`This ${name}`, row('Seed', seed, button('New', () => reseed([chosen()]), 'New seed')), ...own),
-      ...groups(tools)),
+      ...shared),
     element('p', { className: 'gpu-demo-note' },
       `The program that grows the ${names} is `, link(shader, shader),
       ', and ', link('check.html', 'these checks'), ' test it on your own GPU.'),
@@ -197,7 +193,21 @@ export async function showPlants(host, device, { name, names, grower, SPECIES, m
   showAll();
   changed();
   stage.fit();
-  return { stage, bed };
+}
+
+/** The track of a colour's slider shows its colours, with the species' middling
+ *  values for the other two. */
+function trackOf({ name, least, most }) {
+  const [part, what] = name.split('_');
+  if (!['hue', 'chroma', 'light'].includes(what)) return undefined;
+  return (species) => {
+    const middle = (other) => species[`${part}_${other}`].reduce((a, b) => (a + b) / 2);
+    const colours = Array.from({ length: 13 }, (_, i) => {
+      const { light, chroma, hue } = { light: middle('light'), chroma: middle('chroma'), hue: middle('hue'), [what]: least + (most - least) * i / 12 };
+      return `oklch(${light} ${chroma} ${hue})`;
+    });
+    return `linear-gradient(90deg, ${colours})`;
+  };
 }
 
 function capital(word) {
@@ -207,7 +217,7 @@ function capital(word) {
 const LOOK_BYTES = 80;     // of Look in plant-demo.wgsl
 const LOOK_STRIDE = 256;   // from one to the next, as every GPU allows
 
-function packLook({ bark, leaf, petal = leaf, firstPetal = 0xffffffff }) {
+function packLook({ bark, leaf, petal, firstPetal }) {
   const blade = ({ colour, width, swell, curl, veins }) => [...colour, width, swell, curl, veins, 0];
   const floats = new Float32Array([...bark, 0, ...blade(leaf), ...blade(petal)]);
   new Uint32Array(floats.buffer)[3] = firstPetal;
@@ -264,7 +274,7 @@ class Bed {
         ...['branches', 'leaves', 'plants'].map((name, i) => ({ binding: i + 1, resource: { buffer: grower.buffers[name] } })),
       ],
     });
-    grower.counts().then(this.ongrow);
+    this.ongrow(grower.total);
   }
 
   cast(pass) {

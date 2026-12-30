@@ -323,6 +323,10 @@ renderers. The accepted price is that a browser that
 [does not have WebGPU yet](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status)
 cannot run a node.
 
+Since 2026-12-29 a tree grows as a bush does, and JavaScript counts its parts on
+WebGPU too. The counting therefore no longer speaks against WebGL 2; the other
+reasons stand.
+
 This settles how a node reaches the GPU, not what the primitives are to the
 protocol. How a scene names one is still **not yet specified**, so they remain a
 workbench beside it.

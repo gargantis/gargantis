@@ -1,6 +1,7 @@
-// What tree.wgsl and bush.wgsl share: the arguments that a plant grows from, the
-// branches and leaves that it is made of, curves, directions and randomness.
-// Each of the two is joined to this file to make a whole module.
+// What growing a plant and drawing it share: the arguments that it grows from,
+// the branches and leaves that it is made of, curves, directions and randomness.
+// bush.wgsl and plant-demo.wgsl are each joined to this file to make a whole
+// module.
 
 /// The arguments of a primitive that grows a plant.
 struct Plant {
