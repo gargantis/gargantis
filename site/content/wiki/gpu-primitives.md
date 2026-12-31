@@ -37,6 +37,16 @@ follows holds for either. Twigs of both can end in a flower.
 <p>A live demo stands here on <a href="https://gargantis.com/wiki/gpu-primitives/#bush">gargantis.com</a>. Like the tree's, it needs JavaScript and a browser with WebGPU.</p>
 </div>
 
+## Forest
+
+A forest is a plot of ground with all that grows on it: trees, bushes, grass and
+flowers, or only some of these, as in a meadow. Nothing says where a plant goes.
+Each kind has its needs, and [grows where the place meets them](#planting-a-forest).
+
+<div data-gpu-primitive="forest">
+<p>A live demo stands here on <a href="https://gargantis.com/wiki/gpu-primitives/#forest">gargantis.com</a>. Like the tree's, it needs JavaScript and a browser with WebGPU.</p>
+</div>
+
 ## Growing a plant
 
 ### What each plant is given
@@ -123,10 +133,10 @@ knows it before the GPU has grown any, and every part has its place from the
 start.
 
 The buffers stay on the GPU. A shoot in them is a tapering curve, and a petal is
-a leaf of another shape and colour. The [vertex](vertex.md) shaders of
-[`plant-demo.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/plant-demo.wgsl)
-make a tube of every shoot and a blade of every leaf, and no vertex is ever
-stored.
+a leaf of another shape and colour. When they are drawn,
+[`plant-look.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/plant-look.wgsl)
+makes a tube of every shoot and a blade of every leaf, and no
+[vertex](vertex.md) is ever stored.
 
 The first azalea in the demo grows from 56 bytes, which hold its four arguments
 and its room, to 1,095 shoots, 7,560 leaves and 383 flowers of five petals, which
@@ -182,8 +192,89 @@ and `plant-demo.wgsl` put them on the screen.
   tree there.
 - **Every plant needs two draws**, one for its shoots and one for its leaves and
   petals, because each has colours of its own.
-- **A distant plant costs as much as a near one.** There is no level of detail
-  yet.
+- **A distant plant costs as much as a near one** in the demos of the tree and the
+  bush. [A forest](#how-it-is-drawn) draws distant plants with less detail.
+
+## Planting a forest
+
+### What it is given
+
+A forest takes the `position` of the middle of its plot, the `dimensions` of the
+plot and a `seed`. It has no `orientation`: its ground is level and square to the
+world's axes. Its meta-parameters are the **land** and the **kinds** that grow
+there.
+
+| The land's | What it says |
+|---|---|
+| `water` | how wet its ground is, from the driest place to the wettest |
+| `cleared` | how often its ground is mown, grazed or burnt, from the least cleared place to the most: 0% is never, 100% every year |
+| `grain` | about how far it is from one patch to the next |
+| `shares` | how common each kind is where all suits it |
+
+A kind is a species with its needs: the ranges of light, water and clearing that
+it lives with. Light is the share of full daylight that gets past taller plants. A
+kind also says how much light its own crown takes, and how far it keeps to groves.
+In the demo an oak needs at least 50% light and takes 70% of what falls on it. A
+spruce does with 30% and takes 85%. Ferns live between 8% and 60%, and poppies
+need 80%.
+
+What grows at a place follows from the place and the seed alone. A plot is
+therefore a window on an endless forest. Two plots side by side meet without a
+seam, and a node can plant the one that it is in without knowing the other.
+
+### What grows where
+
+The function is
+[`forest.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/forest.wgsl).
+A forest grows in **storeys**, the tallest first: trees, young trees, bushes, then
+grass and flowers. The ground of each storey is ruled in cells, from 5.5 m wide
+for trees down to 0.55 m for grass, and at most one plant comes up in each cell.
+That takes two steps:
+
+1. A plant **sprouts** at a random point of the cell. The water, the clearing and
+   the light that taller storeys leave there make each kind more or less likely,
+   or rule it out.
+2. The sprouts are **thinned**. One dies if taller sprouts of its own storey leave
+   it less light than its kind needs.
+
+The rest follows from these two steps. Trees that need light keep apart, and those
+that bear shade stand closer. Young spruces come up under oaks, where young oaks
+cannot. Bushes that need light line the edge of a wood, where trees no longer grow
+and the ground is not yet cleared too often for them. Without trees there are no
+ferns.
+
+### How it is drawn
+
+The demo's first plot has about 29,000 plants. Growing each by itself would fill
+1.2 GB, so a plant in a forest **borrows a body**. Each kind has four, grown
+once by `bush()`, or by `tuft()` in
+[`tuft.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/tuft.wgsl)
+for grass, reeds and ferns. The plant's seed picks one, and the plant turns it,
+stretches it to its own dimensions and shades its colours. The 80 bodies of the
+demo's 20 kinds fill 37 MB, however many plants share them.
+
+Before each picture,
+[`crowd.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/crowd.wgsl)
+passes over the plants that are out of sight. It gives each of the others as many
+leaves as its size in the picture calls for. The fewer there are, the larger each
+is, so that together they cover as much, and a plant changes little by little as
+the camera comes closer. In a picture of 800 by 400 pixels, the first plot is drawn
+with 340,000 of its 22 million leaves and petals. Plants with about as many leaves
+share one draw, whatever their species, so a forest takes 24 draws in all.
+
+### Limits of a forest
+
+- **Two GPUs may disagree on a plant.** Light and water are floating point, and
+  each GPU may round them in its own way. A plant whose light is within a rounding
+  error of its need can live on one and die on another, and so can those that
+  depend on it. How nodes would agree on which plants stand is **not yet
+  specified**.
+- **The patches are random.** A seed lays out the wet and the cleared ground. A
+  scene cannot yet say where a meadow goes.
+- **The ground is level**, and water shows only in what grows there: there are no
+  slopes, streams or ponds.
+- **A plant keeps its shape.** Its neighbours may make it smaller or kill it, but a
+  tree at the edge of a wood does not lean out to the light.
 
 ## External links
 
@@ -194,6 +285,9 @@ Similar concepts and prior art:
 * [Creation and Rendering of Realistic Trees](https://doi.org/10.1145/218380.218427) — Weber and Penn, 1995; the method behind Blender's [Sapling Tree Gen](https://docs.blender.org/manual/en/3.6/addons/add_curve/sapling.html)
 * [Real-Time GPU Tree Generation](https://gpuopen.com/download/Real-Time_GPU_Tree_Generation.pdf) — Kuth and others, 2025; a forest grown and drawn anew every frame, with level of detail
 * [SpeedTree](https://en.wikipedia.org/wiki/SpeedTree) — trees and plants for games and films, as a commercial product
+* [Realistic modeling and rendering of plant ecosystems](https://doi.org/10.1145/280814.280898) — Deussen and others, 1998; whole landscapes whose plants compete for room, drawn from a few shared bodies
+* [Stochastic simplification of aggregate detail](https://doi.org/10.1145/1276377.1276476) — Cook and others, 2007; fewer and larger leaves for a plant that is far away
+* [Shade tolerance](https://en.wikipedia.org/wiki/Shade_tolerance) and [stratification](https://en.wikipedia.org/wiki/Stratification_(vegetation)) on Wikipedia — how light sorts the plants of a real forest
 * [Oklab color space](https://en.wikipedia.org/wiki/Oklab_color_space) on Wikipedia — Ottosson, 2020; as OKLCH it gives the hue, chroma and lightness of the plants' colours
 * [Hash Functions for GPU Rendering](https://jcgt.org/published/0009/03/02/) — Jarzynski and Olano, 2020; how to get good random numbers from a hash
 * [WebGPU](https://www.w3.org/TR/webgpu/) and [WGSL](https://www.w3.org/TR/WGSL/) — the specifications; [which browsers have it](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status)

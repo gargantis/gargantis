@@ -7,7 +7,7 @@ import { Stage } from './stage.mjs';
 import { BushGrower, TRAITS, dimensionsOf, largest } from './bush.mjs';
 import { button, element, group, rangeSlider, row, slider } from './controls.mjs';
 import { readText } from './device.mjs';
-import { BRANCH_VERTICES, LEAF_VERTICES } from './plant.mjs';
+import { BRANCH_VERTICES, LEAF_VERTICES, LOOK_BYTES, packLook } from './plant.mjs';
 
 /** As many plants as can be asked for, and as many vertices as there is room for
  *  among them. Their leaves then fit in one buffer on every GPU, and a laptop's
@@ -268,15 +268,7 @@ function capital(word) {
   return word[0].toUpperCase() + word.slice(1);
 }
 
-const LOOK_BYTES = 80;     // of Look in plant-demo.wgsl
-const LOOK_STRIDE = 256;   // from one to the next, as every GPU allows
-
-function packLook({ bark, leaf, petal, firstPetal }) {
-  const blade = ({ colour, width, swell, curl, veins }) => [...colour, width, swell, curl, veins, 0];
-  const floats = new Float32Array([...bark, 0, ...blade(leaf), ...blade(petal)]);
-  new Uint32Array(floats.buffer)[3] = firstPetal;
-  return floats;
-}
+const LOOK_STRIDE = 256;   // from one look to the next, as every GPU allows
 
 /** The plants, as something that stands on the stage. */
 class Bed {
@@ -300,7 +292,7 @@ class Bed {
       ],
     });
 
-    const code = (await Promise.all(['plant.wgsl', 'stage.wgsl', 'plant-demo.wgsl'].map(readText))).join('\n');
+    const code = (await Promise.all(['plant.wgsl', 'stage.wgsl', 'plant-look.wgsl', 'plant-demo.wgsl'].map(readText))).join('\n');
     const module = device.createShaderModule({ label: 'plant demo', code });
     const pipeline = (label, vertex, fragment, topology = 'triangle-strip') =>
       stage.pipeline(label, module, { vertex, fragment, topology, groups: [bed.layout] });

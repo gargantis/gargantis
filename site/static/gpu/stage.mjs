@@ -12,7 +12,10 @@ const TO_SUN = unit([0.55, 0.75, 0.42]);
 
 export class Stage {
   /** What stands on the stage. Before a frame, each prop's prepare() is called;
-   *  then cast(pass) draws it into the shadow map and draw(pass) onto the stage. */
+   *  then cast(pass) draws it into the shadow map and draw(pass) onto the stage.
+   *  A prop with a sift(encoder, heights) gets to work out in between what there is
+   *  to draw. The camera is set by then, and heights says how many pixels tall
+   *  the picture is, and the shadow map, or 0 if that is not drawn this time. */
   props = [];
 
   /** Called after each frame, and with the ray under the pointer after a click. */
@@ -223,6 +226,7 @@ export class Stage {
     device.queue.writeBuffer(this.cameraBuffer, 0, new Float32Array([...this.#matrix, ...eye, 0]));
 
     const encoder = device.createCommandEncoder({ label: 'frame' });
+    for (const prop of this.props) prop.sift?.(encoder, { picture: height, shadows: this.#shadowsStale ? SHADOW_SIZE : 0 });
     if (this.#shadowsStale) {
       this.#shadowsStale = false;
       const pass = encoder.beginRenderPass({

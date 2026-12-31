@@ -13,44 +13,12 @@ export const LEAF_VERTICES = 10;
 
 const PARTS_PER_GROUP = 64;
 
-/** Grows plants of one kind. Afterwards its buffers, which stay on the GPU, hold
- *  every branch and leaf, and `runs` says how to draw them: each run is the
- *  branches and leaves that share one look. */
-export class Grower {
+/** Buffers on the GPU, by name. */
+export class Store {
   buffers = {};
-  runs = [];
 
-  static async create(device) {
-    const code = (await Promise.all(['plant.wgsl', this.shader].map(readText))).join('\n');
-    const module = device.createShaderModule({ label: this.shader, code });
-    const pipeline = await device.createComputePipelineAsync({
-      label: this.shader, layout: 'auto', compute: { module, entryPoint: 'grow' },
-    });
-    return new this(device, pipeline);
-  }
-
-  constructor(device, pipeline) {
+  constructor(device) {
     this.device = device;
-    this.pipeline = pipeline;
-  }
-
-  /** Run the shader once for each part, with the plants and with the buffers of
-   *  these names, in the order of their bindings. */
-  dispatch(plants, names, parts) {
-    const { device, buffers } = this;
-    this.fit('plants', plants.length * PLANT_BYTES);
-    device.queue.writeBuffer(buffers.plants, 0, packPlants(plants));
-    const entries = names.map((name, binding) => ({ binding, resource: { buffer: buffers[name] } }));
-    // The shader reads how many plants there are from the binding's size.
-    entries[names.indexOf('plants')].resource.size = plants.length * PLANT_BYTES;
-
-    const encoder = device.createCommandEncoder({ label: 'grow' });
-    const pass = encoder.beginComputePass({ label: 'grow' });
-    pass.setPipeline(this.pipeline);
-    pass.setBindGroup(0, device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries }));
-    pass.dispatchWorkgroups(Math.ceil(parts / PARTS_PER_GROUP));
-    pass.end();
-    device.queue.submit([encoder.finish()]);
   }
 
   /** Make sure a buffer holds this many bytes. A buffer only ever grows. */
@@ -76,6 +44,46 @@ export class Grower {
   }
 }
 
+/** Grows plants of one kind. Afterwards its buffers, which stay on the GPU, hold
+ *  every branch and leaf, and `runs` says how to draw them: each run is the
+ *  branches and leaves that share one look. */
+export class Grower extends Store {
+  runs = [];
+
+  static async create(device) {
+    const code = (await Promise.all(['plant.wgsl', this.shader].map(readText))).join('\n');
+    const module = device.createShaderModule({ label: this.shader, code });
+    const pipeline = await device.createComputePipelineAsync({
+      label: this.shader, layout: 'auto', compute: { module, entryPoint: 'grow' },
+    });
+    return new this(device, pipeline);
+  }
+
+  constructor(device, pipeline) {
+    super(device);
+    this.pipeline = pipeline;
+  }
+
+  /** Run the shader once for each part, with the plants and with the buffers of
+   *  these names, in the order of their bindings. */
+  dispatch(plants, names, parts) {
+    const { device, buffers } = this;
+    this.fit('plants', plants.length * PLANT_BYTES);
+    device.queue.writeBuffer(buffers.plants, 0, packPlants(plants));
+    const entries = names.map((name, binding) => ({ binding, resource: { buffer: buffers[name] } }));
+    // The shader reads how many plants there are from the binding's size.
+    entries[names.indexOf('plants')].resource.size = plants.length * PLANT_BYTES;
+
+    const encoder = device.createCommandEncoder({ label: 'grow' });
+    const pass = encoder.beginComputePass({ label: 'grow' });
+    pass.setPipeline(this.pipeline);
+    pass.setBindGroup(0, device.createBindGroup({ layout: this.pipeline.getBindGroupLayout(0), entries }));
+    pass.dispatchWorkgroups(Math.ceil(parts / PARTS_PER_GROUP));
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+  }
+}
+
 function packPlants(plants) {
   const floats = new Float32Array(plants.length * PLANT_BYTES / 4);
   const seeds = new Uint32Array(floats.buffer);
@@ -86,6 +94,16 @@ function packPlants(plants) {
     floats.set(plant.orientation, at + 4);
     floats.set(plant.dimensions, at + 8);
   });
+  return floats;
+}
+
+/** Look in plant-look.wgsl. */
+export const LOOK_BYTES = 80;
+
+export function packLook({ bark, leaf, petal, firstPetal }) {
+  const blade = ({ colour, width, swell, curl, veins }) => [...colour, width, swell, curl, veins, 0];
+  const floats = new Float32Array([...bark, 0, ...blade(leaf), ...blade(petal)]);
+  new Uint32Array(floats.buffer)[3] = firstPetal;
   return floats;
 }
 

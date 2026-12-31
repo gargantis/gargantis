@@ -17,7 +17,7 @@
 <script type="module">
   // Every primitive, or the one that ?only= names.
   const asked = new URLSearchParams(location.search);
-  const primitives = asked.has('only') ? [asked.get('only')] : ['tree', 'bush'];
+  const primitives = asked.has('only') ? [asked.get('only')] : ['tree', 'bush', 'forest'];
 
   const summary = document.getElementById('summary');
   const began = performance.now();

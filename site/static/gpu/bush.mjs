@@ -191,7 +191,7 @@ export function largest(species) {
 function totals({ stems, branches, twigs, leaves, petals, bloom }) {
   const tips = stems * (branches * (twigs || 1) || 1);
   const flowers = Math.floor((tips * bloom + 32768) / 65536);
-  return { stems, branches: stems * (1 + branches * (1 + twigs)), leaves: tips * leaves, flowers, petals: flowers * petals };
+  return { stems, inner: stems * (1 + branches), branches: stems * (1 + branches * (1 + twigs)), leaves: tips * leaves, flowers, petals: flowers * petals };
 }
 
 /** What a seed draws from the range of a trait that is no whole number. */
@@ -204,8 +204,8 @@ function within([least, most], seed, decision) {
   return least + (most - least) * (child(scramble(seed), decision) >>> 8) / 2 ** 24;
 }
 
-/** How a bush looks: see Look in plant-demo.wgsl. */
-function look(species, seed, firstPetal) {
+/** How a plant looks: see Look in plant-look.wgsl. */
+export function look(species, seed, firstPetal) {
   const own = (name) => drawn(species, seed, name);
   const colour = (part) => linearColour(own(`${part}_light`), own(`${part}_chroma`), own(`${part}_hue`));
   const swell = (widest) => Math.log(0.5) / Math.log(widest);

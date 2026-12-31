@@ -9,6 +9,18 @@ struct Plant {
   seed: u32,
   orientation: vec4f,  // a unit quaternion: x, y, z, w
   dimensions: vec3f,   // width, height and depth of its box
+  kind: u32,           // which kind of a forest's it is; a plant that is grown by itself needs none
+}
+
+/// The kind of a place in a forest where nothing grows.
+const NOTHING = 0xffffffffu;
+
+/// What a place in a forest is like, each from 0 to 1.
+struct Site {
+  light: f32,    // the share of full daylight that reaches it past taller plants
+  water: f32,
+  cleared: f32,  // how often it is mown, grazed or burnt: 0 never, 1 every year
+  spare: f32,
 }
 
 /// A branch: a quadratic Bézier curve that tapers from its start to its end.
@@ -147,6 +159,17 @@ fn spread(key: u32, decision: u32) -> f32 {
 /// a range that ends one higher moves the choice by one at most.
 fn pick(range: vec2u, key: u32) -> u32 {
   return range.x + (((child(key, COUNT) >> 16u) * (range.y - range.x + 1u)) >> 16u);
+}
+
+/// A random number at every whole point, and a smooth way between them.
+fn lattice(at: vec2f, key: u32) -> f32 {
+  let corner = vec2i(floor(at));
+  let t = smoothstep(vec2f(0.0), vec2f(1.0), fract(at));
+  let near = child(key, u32(corner.x));
+  let far = child(key, u32(corner.x + 1));
+  return mix(
+    mix(draw(near, u32(corner.y)), draw(far, u32(corner.y)), t.x),
+    mix(draw(near, u32(corner.y + 1)), draw(far, u32(corner.y + 1)), t.x), t.y);
 }
 
 /// Scramble a number so that near neighbours come out unrelated. This is
