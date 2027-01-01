@@ -22,6 +22,8 @@ export class Stage {
   ondraw = () => {};
   onpick = () => {};
 
+  #onstroke = null;
+
   /** Gives the point that zooming in leads to. */
   focus = () => this.centre;
 
@@ -153,6 +155,14 @@ export class Stage {
     this.redraw();
   }
 
+  /** While this is set, dragging draws instead of turning the view: it is called
+   *  with the ray under the pointer, wherever that is held down. The arrow keys
+   *  still turn the view, and two fingers zoom it. */
+  set onstroke(act) {
+    this.#onstroke = act;
+    Object.assign(this.canvas.style, act ? { cursor: 'crosshair', touchAction: 'none' } : { cursor: '', touchAction: '' });
+  }
+
   /** Draw a frame soon. */
   redraw() {
     if (this.#pending) return;
@@ -263,6 +273,7 @@ export class Stage {
       canvas.setPointerCapture(event.pointerId);
       if (!down.size) moved = 0;
       down.set(event.pointerId, [event.clientX, event.clientY]);
+      if (down.size === 1) this.#onstroke?.(this.ray(event.offsetX, event.offsetY));
     });
     canvas.addEventListener('pointermove', (event) => {
       const from = down.get(event.pointerId);
@@ -271,13 +282,14 @@ export class Stage {
       const [x, y] = [to[0] - from[0], to[1] - from[1]];
       moved += Math.abs(x) + Math.abs(y);
       down.set(event.pointerId, to);
-      // One finger turns the view; two zoom it by how far apart they are.
+      // One finger turns the view or draws; two zoom it by how far apart they are.
       const other = [...down].find(([id]) => id !== event.pointerId)?.[1];
-      if (!other) this.turn(-x * 0.008, y * 0.006);
+      if (!other && this.#onstroke) this.#onstroke(this.ray(event.offsetX, event.offsetY));
+      else if (!other) this.turn(-x * 0.008, y * 0.006);
       else this.zoom(Math.hypot(from[0] - other[0], from[1] - other[1]) / Math.max(Math.hypot(to[0] - other[0], to[1] - other[1]), 1));
     });
     canvas.addEventListener('pointerup', (event) => {
-      if (down.delete(event.pointerId) && !down.size && moved < 5) this.onpick(this.ray(event.offsetX, event.offsetY));
+      if (down.delete(event.pointerId) && !down.size && moved < 5 && !this.#onstroke) this.onpick(this.ray(event.offsetX, event.offsetY));
     });
     canvas.addEventListener('pointercancel', (event) => down.delete(event.pointerId));
     canvas.addEventListener('touchstart', (event) => {

@@ -20,7 +20,7 @@ struct Site {
   light: f32,    // the share of full daylight that reaches it past taller plants
   water: f32,
   cleared: f32,  // how often it is mown, grazed or burnt: 0 never, 1 every year
-  spare: f32,
+  land: u32,     // which land most of it belongs to, or NOTHING
 }
 
 /// A branch: a quadratic Bézier curve that tapers from its start to its end.

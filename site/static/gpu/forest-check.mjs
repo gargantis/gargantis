@@ -5,16 +5,19 @@
 import { all, expect, generator, upTo } from './checks.mjs';
 import { Crowd } from './crowd.mjs';
 import { readText } from './device.mjs';
-import { KINDS, LANDS, Planter } from './forest.mjs';
+import { KINDS, LANDS, LandMap, Planter } from './forest.mjs';
 import { Stage } from './stage.mjs';
 
 export async function createChecks(device) {
   const planter = await Planter.create(device);
   const lands = Object.entries(LANDS);
+  /** All of them in one plot, in patches. */
+  const mosaic = new LandMap([240, -120], [360, 0], 5);
+  mosaic.lands.forEach((_, i) => { mosaic.lands[i] = Math.floor((i % mosaic.size[0]) / 4) % lands.length; });
 
   /** Plant a plot and read back what stands on it. */
-  function plant(land, { at = [0, 0], side = 40, seed = 1 } = {}) {
-    planter.plant({ position: [at[0], 0, at[1]], dimensions: [side, 0, side], seed }, land);
+  function plant(land, { at = [0, 0], side = 40, seed = 1, map } = {}) {
+    planter.plant({ position: [at[0], 0, at[1]], dimensions: [side, 0, side], seed }, land, { map });
     return planter.standing();
   }
 
@@ -28,14 +31,35 @@ export async function createChecks(device) {
     }],
 
     ['What grows at a place does not depend on the plot, so plots meet without a seam', async () => {
-      const counts = await all(lands, async ([name, land]) => {
+      const counts = await all([...lands, ['a mosaic', lands.map(([, land]) => land)]], async ([name, land]) => {
         const [left, right] = [{ at: [300, -40], side: 40 }, { at: [313.7, -51.3], side: 47 }];
         const within = ({ at, side }) => ({ position: [x, , z] }) => Math.abs(x - at[0]) < side / 2 && Math.abs(z - at[1]) < side / 2;
-        const [ours, theirs] = [(await plant(land, left)).filter(within(right)), (await plant(land, right)).filter(within(left))];
+        const map = Array.isArray(land) ? mosaic : undefined;
+        const [ours, theirs] = [(await plant(land, { ...left, map })).filter(within(right)), (await plant(land, { ...right, map })).filter(within(left))];
         expect(ours.length > 0 && written(ours) === written(theirs), `two plots of ${name} disagree where they overlap`);
         return ours.length;
       });
       return `${counts.reduce((a, b) => a + b).toLocaleString('en')} plants, each the same in two plots`;
+    }],
+
+    ['Each land grows where the map puts it, and nothing grows where it puts none', async () => {
+      // A wood, a meadow and bare ground side by side, in strips 40 m wide.
+      const [spacing, width] = [4, 40];
+      const map = new LandMap([-60, -40], [60, 40], spacing);
+      const strip = (x) => Math.min(Math.max(Math.floor(x / width + 1.5), 0), 2);
+      map.lands.forEach((_, i) => { map.lands[i] = [0, 1, NOWHERE][strip(map.corner[0] + (i % map.size[0]) * spacing + 1e-6)]; });
+      const both = [{ ...LANDS['Spruce forest'], cleared: [0, 0.1] }, { ...LANDS['Flower meadow'], cleared: [0.8, 1] }];
+      const plants = await plant(both, { side: 120, map });
+      // One land gives way to the next within a spacing, and that line wanders by less than another.
+      const well = plants.filter(({ position: [x] }) => Math.abs(Math.abs(x) - width / 2) > 2 * spacing);
+      const counts = [0, 1, 2].map((n) => well.filter(({ position: [x] }) => strip(x) === n));
+      for (const [n, own] of counts.slice(0, 2).entries()) {
+        for (const { kind, land } of own) expect(land === n && both[n].shares[kind.name] > 0, `${kind.name} of land ${land} grows in land ${n}`);
+      }
+      const trees = counts.map((own) => own.filter(({ storey }) => storey < 2).length);
+      expect(trees[0] > 50 && trees[1] === 0, `${trees[0]} trees stand in the wood and ${trees[1]} in the meadow`);
+      expect(counts[1].length > 1000 && counts[2].length === 0, `${counts[1].length} plants grow in the meadow and ${counts[2].length} on bare ground`);
+      return `${trees[0]} trees in the wood, ${counts[1].length.toLocaleString('en')} plants in the meadow, none on bare ground`;
     }],
 
     ['Every plant has the light, the water and the clearing that its kind needs', async () => {
@@ -48,15 +72,16 @@ export async function createChecks(device) {
             expect(has[need] >= least - 1e-6 && has[need] <= most + 1e-6, `${kind.name} in ${name} has a ${need} of ${has[need]}, but needs ${least} to ${most}`);
           }
         }
-        // Work the light out again from what stands. That leaves out taller sprouts
-        // that died themselves, so a plant may have more light than it was given.
+        // Work the light out again from what stands in its own storey and in those
+        // above. That leaves out taller sprouts that died themselves, so a plant may
+        // have more light than it was given.
         const crown = ({ dimensions }) => (dimensions[0] + dimensions[2]) / 4;
         const casting = plants.filter(({ kind }) => kind.shade > 0);
         const inner = plants.filter(({ position: [x, , z] }) => Math.max(Math.abs(x), Math.abs(z)) < 20).filter((_, i) => i % 5 === 0);
         for (const one of inner) {
           let light = 1;
           for (const other of casting) {
-            if (other.dimensions[1] <= one.dimensions[1]) continue;
+            if (other.storey > one.storey || other.dimensions[1] <= one.dimensions[1]) continue;
             const apart = Math.hypot(other.position[0] - one.position[0], other.position[2] - one.position[2]);
             light *= 1 - other.kind.shade * Math.min(Math.max((crown(other) + crown(one) - apart) / (2 * crown(one)), 0), 1);
           }
@@ -119,6 +144,8 @@ export async function createChecks(device) {
     }],
   ];
 }
+
+const NOWHERE = 0xffffffff;  // on a map, where nothing grows
 
 function written(plants) {
   return JSON.stringify(plants.map(({ kind, ...plant }) => [kind.name, plant]));

@@ -201,15 +201,23 @@ and `plant-demo.wgsl` put them on the screen.
 
 A forest takes the `position` of the middle of its plot, the `dimensions` of the
 plot and a `seed`. It has no `orientation`: its ground is level and square to the
-world's axes. Its meta-parameters are the **land** and the **kinds** that grow
-there.
+world's axes. Its meta-parameters are the **lands** that it belongs to, a **map**
+of which land lies where, and the **kinds** that grow there.
 
-| The land's | What it says |
+| A land's | What it says |
 |---|---|
 | `water` | how wet its ground is, from the driest place to the wettest |
 | `cleared` | how often its ground is mown, grazed or burnt, from the least cleared place to the most: 0% is never, 100% every year |
 | `grain` | about how far it is from one patch to the next |
 | `shares` | how common each kind is where all suits it |
+
+An oak wood, a spruce forest, a flower meadow and a river bank are four of the
+demo's six lands. The map is a grid of spots a few metres apart, each with the
+number of its land, or with none where nothing is to grow. Between two spots one
+land gives way to the next along a line that wanders, so what was put down with a
+round brush does not look round. Water and clearing change gradually across that
+line, which leaves room for the bushes that live at the edge of a wood. A plot can
+have eight lands. With only one, it needs no map.
 
 A kind is a species with its needs: the ranges of light, water and clearing that
 it lives with. Light is the share of full daylight that gets past taller plants. A
@@ -218,9 +226,10 @@ In the demo an oak needs at least 50% light and takes 70% of what falls on it. A
 spruce does with 30% and takes 85%. Ferns live between 8% and 60%, and poppies
 need 80%.
 
-What grows at a place follows from the place and the seed alone. A plot is
+What grows at a place follows from the place, the seed and the map alone. A plot is
 therefore a window on an endless forest. Two plots side by side meet without a
-seam, and a node can plant the one that it is in without knowing the other.
+seam if they have the same map there, and a node can plant the one that it is in
+without knowing the other.
 
 ### What grows where
 
@@ -245,8 +254,8 @@ ferns.
 
 ### How it is drawn
 
-The demo's first plot has about 29,000 plants. Growing each by itself would fill
-1.2 GB, so a plant in a forest **borrows a body**. Each kind has four, grown
+The demo's first plot has about 23,000 plants. Growing each by itself would fill
+840 MB, so a plant in a forest **borrows a body**. Each kind has four, grown
 once by `bush()`, or by `tuft()` in
 [`tuft.wgsl`](https://github.com/gargantis/gargantis/blob/main/site/static/gpu/tuft.wgsl)
 for grass, reeds and ferns. The plant's seed picks one, and the plant turns it,
@@ -259,7 +268,7 @@ passes over the plants that are out of sight. It gives each of the others as man
 leaves as its size in the picture calls for. The fewer there are, the larger each
 is, so that together they cover as much, and a plant changes little by little as
 the camera comes closer. In a picture of 800 by 400 pixels, the first plot is drawn
-with 340,000 of its 22 million leaves and petals. Plants with about as many leaves
+with 280,000 of its 16 million leaves and petals. Plants with about as many leaves
 share one draw, whatever their species, so a forest takes 24 draws in all.
 
 ### Limits of a forest
@@ -269,8 +278,8 @@ share one draw, whatever their species, so a forest takes 24 draws in all.
   error of its need can live on one and die on another, and so can those that
   depend on it. How nodes would agree on which plants stand is **not yet
   specified**.
-- **The patches are random.** A seed lays out the wet and the cleared ground. A
-  scene cannot yet say where a meadow goes.
+- **Within a land the patches are random.** A scene says where a meadow goes, but
+  the seed lays out its wet and its dry places.
 - **The ground is level**, and water shows only in what grows there: there are no
   slopes, streams or ponds.
 - **A plant keeps its shape.** Its neighbours may make it smaller or kill it, but a

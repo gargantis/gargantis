@@ -7,7 +7,7 @@ struct Ground {
   size: vec2u,
   cell: f32,
   first: u32,
-  shows: u32,     // 0 what the ground looks like, 1 its light, 2 its water, 3 how often it is cleared
+  shows: u32,     // 0 what the ground looks like, 1 its light, 2 its water, 3 how often it is cleared, 4 its land
 }
 
 @group(1) @binding(0) var<uniform> ground: Ground;
@@ -24,6 +24,11 @@ fn ground_vertex(@builtin(vertex_index) vertex: u32) -> FloorPoint {
 fn ground_fragment(point: FloorPoint) -> @location(0) vec4f {
   let at = point.world.xz;
   let site = site_near(at);
+  if (ground.shows == 4u) {
+    // A hue for each, as far from the others as can be.
+    let land = f32(site_in(vec2i(floor(at / ground.cell)) - ground.corner).land);
+    return vec4f(0.55 + 0.3 * cos(TAU * (land * 0.618 + vec3f(0.0, 0.33, 0.67))), 1.0);
+  }
   if (ground.shows > 0u) {
     var low = array(vec3f(0.02, 0.02, 0.06), vec3f(0.5, 0.33, 0.12), vec3f(0.05, 0.2, 0.05));
     var high = array(vec3f(1.0, 0.85, 0.3), vec3f(0.03, 0.2, 0.6), vec3f(0.95, 0.8, 0.45));
@@ -45,12 +50,15 @@ fn site_near(at: vec2f) -> vec3f {
   let corner = vec2i(floor(spot)) - ground.corner;
   let t = fract(spot);
   return mix(
-    mix(site_in(corner), site_in(corner + vec2i(1, 0)), t.x),
-    mix(site_in(corner + vec2i(0, 1)), site_in(corner + vec2i(1, 1)), t.x), t.y);
+    mix(numbers_of(site_in(corner)), numbers_of(site_in(corner + vec2i(1, 0))), t.x),
+    mix(numbers_of(site_in(corner + vec2i(0, 1))), numbers_of(site_in(corner + vec2i(1, 1))), t.x), t.y);
 }
 
-fn site_in(cell: vec2i) -> vec3f {
-  let within = vec2u(clamp(cell, vec2i(0), vec2i(ground.size) - 1));
-  let site = sites[ground.first + within.y * ground.size.x + within.x];
+fn numbers_of(site: Site) -> vec3f {
   return vec3f(site.light, site.water, site.cleared);
+}
+
+fn site_in(cell: vec2i) -> Site {
+  let within = vec2u(clamp(cell, vec2i(0), vec2i(ground.size) - 1));
+  return sites[ground.first + within.y * ground.size.x + within.x];
 }

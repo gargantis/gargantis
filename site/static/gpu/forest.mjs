@@ -1,6 +1,6 @@
 // The JavaScript side of forest.wgsl: the storeys of a forest, the kinds of plants
-// that it is made of and what each needs, some lands to start from, and the buffers
-// that the shader reads and fills.
+// that it is made of and what each needs, some lands to start from, the map that
+// says which land lies where, and the buffers that the shader reads and fills.
 
 import { SPECIES as BUSHES } from './bush.mjs';
 import { readText } from './device.mjs';
@@ -93,11 +93,39 @@ export const LANDS = {
   },
 };
 
-const KIND_BYTES = 72;
+// As in forest.wgsl.
+const LAND_BYTES = 32;
+const KIND_BYTES = 104;
 const STOREY_BYTES = 40;
 const SITE_BYTES = 16;
 const NOW_STRIDE = 256;  // from one storey's number to the next, as every GPU allows
-const MOST_KINDS = 16;   // of one storey, as in forest.wgsl
+const MOST_LANDS = 8;    // of one plot
+const MOST_KINDS = 16;   // of one storey
+const NOTHING = 0xffffffff;
+
+/** A map of which land lies where: spots in rows, `spacing` metres apart, each with
+ *  the number of its land or NOTHING. Beyond its edges it goes on as at the edge.
+ *  Plots that are to meet without a seam need maps that agree where they overlap,
+ *  spot for spot. */
+export class LandMap {
+  /** One land from corner to corner, each an x and a z. */
+  constructor(low, high, spacing, land = 0) {
+    this.corner = low;
+    this.spacing = spacing;
+    this.size = low.map((least, axis) => Math.ceil((high[axis] - least) / spacing) + 1);
+    this.lands = new Uint32Array(this.size[0] * this.size[1]).fill(land);
+  }
+
+  /** Put a land on all spots within so many metres of a point. */
+  paint([x, z], radius, land) {
+    const { corner, spacing, size: [across, along], lands } = this;
+    for (let row = 0; row < along; row++) {
+      for (let spot = 0; spot < across; spot++) {
+        if (Math.hypot(corner[0] + spot * spacing - x, corner[1] + row * spacing - z) <= radius) lands[row * across + spot] = land;
+      }
+    }
+  }
+}
 
 /** Works out what grows on a plot. Afterwards its buffers, which stay on the GPU,
  *  hold every plant, storey by storey, and the site of each. */
@@ -115,7 +143,7 @@ export class Planter extends Store {
       label: 'forest',
       entries: [
         bound(0, 'uniform'), bound(1, 'read-only-storage'), bound(2, 'read-only-storage'), bound(3, 'storage'), bound(4, 'storage'),
-        bound(5, 'uniform', { hasDynamicOffset: true }),
+        bound(5, 'read-only-storage'), bound(6, 'uniform', { hasDynamicOffset: true }),
       ],
     });
     const layout = device.createPipelineLayout({ label: 'forest', bindGroupLayouts: [planter.layout] });
@@ -125,18 +153,27 @@ export class Planter extends Store {
   }
 
   /** Plant a plot: { position, dimensions, seed }, of which the position is the
-   *  middle of its ground. Its height is left to the plants. */
-  plant({ position: [x, , z], dimensions: [width, , depth], seed }, land) {
+   *  middle of its ground. Its height is left to the plants. It belongs to one
+   *  land, or to several, each where a LandMap says. `needs` changes what some
+   *  kinds need: { Oak: { light: [0.4, 1] } }. */
+  plant({ position: [x, , z], dimensions: [width, , depth], seed }, land, { map, needs = {} } = {}) {
     const { device, buffers } = this;
+    const lands = [land].flat();
+    if (lands.length > MOST_LANDS) throw new RangeError(`A plot can have ${MOST_LANDS} lands, not ${lands.length}.`);
     this.plot = { low: [x - width / 2, z - depth / 2], high: [x + width / 2, z + depth / 2] };
-    this.kinds = kindsOf(land);
+    this.kinds = kindsOf(lands, needs);
     this.storeys = laidOut(this.kinds, this.plot);
     this.places = this.storeys.reduce((sum, { size }) => sum + size[0] * size[1], 0);
 
-    const packed = new Float32Array(8);
-    packed.set([...land.water, ...land.cleared, land.grain]);
-    new Uint32Array(packed.buffer).set([seed, this.places], 5);
+    const packed = new Float32Array(MOST_LANDS * LAND_BYTES / 4 + 8);
+    lands.forEach(({ water, cleared, grain }, i) => packed.set([...water, ...cleared, grain], i * LAND_BYTES / 4));
+    const after = MOST_LANDS * LAND_BYTES / 4;
+    if (map) packed.set([...map.corner, 0, 0, map.spacing], after);
+    new Uint32Array(packed.buffer).set(map?.size ?? [0, 0], after + 2);
+    new Uint32Array(packed.buffer).set([seed, this.places], after + 5);
     this.fit('land', packed.byteLength, GPUBufferUsage.UNIFORM);
+    this.fit('map', map ? map.lands.byteLength : 4);
+    if (map) device.queue.writeBuffer(buffers.map, 0, map.lands);
     this.fit('kinds', this.kinds.length * KIND_BYTES);
     this.fit('storeys', STOREYS.length * STOREY_BYTES);
     this.fit('plants', 2 * this.places * PLANT_BYTES);  // and the sprouts
@@ -149,7 +186,7 @@ export class Planter extends Store {
 
     const group = device.createBindGroup({
       label: 'forest', layout: this.layout,
-      entries: ['land', 'kinds', 'storeys', 'plants', 'sites', 'now'].map((name, binding) =>
+      entries: ['land', 'kinds', 'storeys', 'plants', 'sites', 'map', 'now'].map((name, binding) =>
         ({ binding, resource: { buffer: buffers[name], ...(name === 'now' && { size: 16 }) } })),
     });
     const encoder = device.createCommandEncoder({ label: 'forest' });
@@ -169,17 +206,18 @@ export class Planter extends Store {
   async standing() {
     const { kinds, storeys, places, plot } = this;
     const [plants, sites] = await Promise.all([this.read('plants', places * PLANT_BYTES), this.read('sites', places * SITE_BYTES)]);
-    const [whole, floats, site] = [new Uint32Array(plants), new Float32Array(plants), new Float32Array(sites)];
+    const [whole, floats, site, siteWhole] = [new Uint32Array(plants), new Float32Array(plants), new Float32Array(sites), new Uint32Array(sites)];
     const found = [];
     storeys.forEach(({ first, size }, storey) => {
       for (let place = first; place < first + size[0] * size[1]; place++) {
         const at = place * PLANT_BYTES / 4;
         const [x, y, z] = floats.subarray(at, at + 3);
-        if (whole[at + 11] === 0xffffffff || x < plot.low[0] || z < plot.low[1] || x >= plot.high[0] || z >= plot.high[1]) continue;
+        if (whole[at + 11] === NOTHING || x < plot.low[0] || z < plot.low[1] || x >= plot.high[0] || z >= plot.high[1]) continue;
         const [light, water, cleared] = site.subarray(place * 4, place * 4 + 3);
         found.push({
           storey, kind: kinds[whole[at + 11]], position: [x, y, z], seed: whole[at + 3],
           orientation: [...floats.subarray(at + 4, at + 8)], dimensions: [...floats.subarray(at + 8, at + 11)], light, water, cleared,
+          land: siteWhole[place * 4 + 3],
         });
       }
     });
@@ -187,12 +225,14 @@ export class Planter extends Store {
   }
 }
 
-/** The kinds that a land has, storey by storey. Trees come twice: full-grown, and
- *  young in the storey below, wherever the old ones leave them enough light. */
-function kindsOf({ shares, needs = {} }) {
-  const own = Object.entries(shares).filter(([, share]) => share > 0)
-    .map(([name, share]) => ({ name, share, age: [0.75, 1], ...KINDS[name], ...needs[name] }));
-  const young = own.filter(({ storey }) => storey === 0).map((tree) => ({ ...tree, storey: 1, share: 0.5 * tree.share, age: [0.2, 0.6] }));
+/** The kinds that any of these lands has, storey by storey. Trees come twice:
+ *  full-grown, and young in the storey below, wherever the old ones leave them
+ *  enough light. */
+function kindsOf(lands, needs) {
+  const names = Object.keys(KINDS).filter((name) => lands.some(({ shares }) => shares[name] > 0));
+  const own = names.map((name) => ({ name, shares: lands.map(({ shares }) => shares[name] ?? 0), age: [0.75, 1], ...KINDS[name], ...needs[name] }));
+  const young = own.filter(({ storey }) => storey === 0)
+    .map((tree) => ({ ...tree, storey: 1, shares: tree.shares.map((share) => 0.5 * share), age: [0.2, 0.6] }));
   return [...own, ...young].sort((a, b) => a.storey - b.storey);
 }
 
@@ -224,11 +264,11 @@ function laidOut(kinds, { low, high }) {
 function packKinds(kinds) {
   const floats = new Float32Array(kinds.length * KIND_BYTES / 4);
   const keys = new Uint32Array(floats.buffer);
-  kinds.forEach(({ name, light, water, cleared, species, age, share, groves, shade }, i) => {
+  kinds.forEach(({ name, light, water, cleared, species, age, shares, groves, shade }, i) => {
     const at = i * KIND_BYTES / 4;
-    floats.set([light, water, cleared, ...species.dimensions, age, share, groves, shade].flat(), at);
+    floats.set([light, water, cleared, ...species.dimensions, age, groves, shade, 0, shares].flat(), at);
     // Made from its name, so that another kind in the mixture does not move its groves.
-    keys[at + 17] = [...name].reduce((key, letter) => Math.imul(key ^ letter.charCodeAt(0), 0x01000193), 0x811c9dc5);
+    keys[at + 16] = [...name].reduce((key, letter) => Math.imul(key ^ letter.charCodeAt(0), 0x01000193), 0x811c9dc5);
   });
   return floats;
 }

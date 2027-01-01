@@ -1,10 +1,11 @@
 // forest(): what grows where, in a wood, a meadow or anything between, worked out
 // on the GPU. It is joined to plant.wgsl to make a whole module.
 //
-// A seed, a land and a mixture of kinds of plants go in. Plants come out, each as
-// the arguments that it grows from. What grows at a place follows from the place
-// and the seed alone, so a plot is a window on an endless forest: two plots side
-// by side meet without a seam, and none has to know what the other holds.
+// A seed goes in, with the kinds of plants there are, the lands that the plot
+// belongs to, and a map of which land lies where. Plants come out, each as the
+// arguments that it grows from. What grows at a place follows from the place, the
+// seed and the map alone, so a plot is a window on an endless forest: two plots
+// side by side meet without a seam, and none has to know what the other holds.
 //
 // A forest grows storey by storey, the tallest first: trees, young trees, bushes,
 // then grass and flowers. The ground of a storey is ruled in cells, and at most
@@ -22,12 +23,20 @@
 // here places them.
 
 /// What the plants of a plot share.
-struct Land {
-  water: vec2f,    // of its driest place and its wettest
-  cleared: vec2f,  // of the place that is cleared least often and most often
-  grain: f32,      // about how far it is from one wet or cleared patch to the next, in metres
+struct Plot {
+  lands: array<Land, MOST_LANDS>,
+  map_corner: vec2f,  // the first spot of the map, by its x and z
+  map_size: vec2u,    // how many spots there are along x and z, or none where the first land covers all
+  spacing: f32,       // from one spot to the next, in metres
   seed: u32,
-  places: u32,     // how many plants there is room for. The sprouts come after them.
+  places: u32,        // how many plants there is room for. The sprouts come after them.
+}
+
+/// What the ground of a wood, a meadow or anything between is like.
+struct Land {
+  water: vec2f,          // of its driest place and its wettest
+  cleared: vec2f,        // of the place that is cleared least often and most often
+  @size(16) grain: f32,  // about how far it is from one wet or cleared patch to the next, in metres
 }
 
 /// A kind of plant: what it lives with, each as the least and the most, and its size.
@@ -39,10 +48,10 @@ struct Kind {
   height: vec2f,
   depth: vec2f,
   age: vec2f,     // share of that size that it has reached
-  share: f32,     // how common it is where all suits it
   groves: f32,    // 0 mixes it evenly with others, 1 keeps it to groves of its own
   shade: f32,     // share of the light that its crown takes
   key: u32,
+  shares: array<f32, MOST_LANDS>,  // how common it is in each land where all suits it
 }
 
 /// A storey's cells, and the kinds of plants that belong to it.
@@ -56,13 +65,15 @@ struct Storey {
   kinds: u32,
 }
 
-@group(0) @binding(0) var<uniform> land: Land;
+@group(0) @binding(0) var<uniform> plot: Plot;
 @group(0) @binding(1) var<storage, read> kinds: array<Kind>;
 @group(0) @binding(2) var<storage, read> storeys: array<Storey>;
 @group(0) @binding(3) var<storage, read_write> plants: array<Plant>;
 @group(0) @binding(4) var<storage, read_write> sites: array<Site>;
-@group(0) @binding(5) var<uniform> now: vec4u;  // x is the storey that is growing
+@group(0) @binding(5) var<storage, read> map: array<u32>;  // the land of each spot, or NOTHING where nothing grows
+@group(0) @binding(6) var<uniform> now: vec4u;             // x is the storey that is growing
 
+const MOST_LANDS = 8u;   // of one plot
 const MOST_KINDS = 16u;  // of one storey
 
 @compute @workgroup_size(8, 8)
@@ -73,10 +84,11 @@ fn sprout(@builtin(global_invocation_id) id: vec3u) {
   }
   let place = storey.first + id.y * storey.size.x + id.x;
   let cell = storey.corner + vec2i(id.xy);
-  let key = child(child(child(land.seed, now.x), u32(cell.x)), u32(cell.y));
+  let key = child(child(child(plot.seed, now.x), u32(cell.x)), u32(cell.y));
   let foot = (vec2f(cell) + vec2f(draw(key, ACROSS), draw(key, ALONG))) * storey.cell;
 
-  var site = site_at(foot);
+  let lands = lands_at(foot);
+  var site = site_at(foot, lands);
   for (var older = 0u; older < now.x; older++) {
     site.light *= light_past(older, 0u, foot, 0.4 * storey.reach, 0.0);
   }
@@ -87,8 +99,12 @@ fn sprout(@builtin(global_invocation_id) id: vec3u) {
   var total = 0.0;
   for (var i = 0u; i < storey.kinds; i++) {
     let kind = kinds[storey.first_kind + i];
-    let grove = 2.0 * smoothstep(0.4, 0.75, patches(foot / GROVE, child(land.seed, kind.key)));
-    chances[i] = kind.share * mix(1.0, grove, kind.groves)
+    let grove = 2.0 * smoothstep(0.4, 0.75, patches(foot / GROVE, child(plot.seed, kind.key)));
+    var share = 0.0;
+    for (var land = 0u; land < MOST_LANDS; land++) {
+      share += lands[land] * kind.shares[land];
+    }
+    chances[i] = share * mix(1.0, grove, kind.groves)
       * suits(kind.light, site.light) * suits(kind.water, site.water) * suits(kind.cleared, site.cleared);
     total += chances[i];
   }
@@ -112,7 +128,7 @@ fn sprout(@builtin(global_invocation_id) id: vec3u) {
     let age = mix(kind.age.x, kind.age.y, draw(key, AGE)) * mix(0.55, 1.0, suits(kind.cleared, site.cleared));
     plant.dimensions = age * full_grown(kind, plant.seed);
   }
-  plants[land.places + place] = plant;
+  plants[plot.places + place] = plant;
 }
 
 @compute @workgroup_size(8, 8)
@@ -122,10 +138,10 @@ fn thin(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let place = storey.first + id.y * storey.size.x + id.x;
-  var plant = plants[land.places + place];
+  var plant = plants[plot.places + place];
   if (plant.kind != NOTHING) {
     let foot = plant.position.xz;
-    var light = light_past(now.x, land.places, foot, crown(plant), plant.dimensions.y);
+    var light = light_past(now.x, plot.places, foot, crown(plant), plant.dimensions.y);
     for (var older = 0u; older < now.x; older++) {
       light *= light_past(older, 0u, foot, crown(plant), plant.dimensions.y);
     }
@@ -140,7 +156,7 @@ fn thin(@builtin(global_invocation_id) id: vec3u) {
 
 /// The share of the light that a storey leaves to a crown of this radius, past
 /// those of its plants that are taller. `from_place` is 0 for the plants that
-/// stand and land.places for the sprouts.
+/// stand and plot.places for the sprouts.
 fn light_past(which: u32, from_place: u32, foot: vec2f, radius: f32, height: f32) -> f32 {
   let storey = storeys[which];
   let reach = storey.reach + radius;
@@ -175,11 +191,52 @@ fn full_grown(kind: Kind, seed: u32) -> vec3f {
     mix(kind.depth.x, kind.depth.y, draw(key, DIMENSION + 2u)));
 }
 
+/// How much of a place belongs to each land. Between two spots of the map one land
+/// gives way to the next, along a line that wanders. They add up to less than 1
+/// beside ground where nothing grows.
+fn lands_at(foot: vec2f) -> array<f32, MOST_LANDS> {
+  var lands: array<f32, MOST_LANDS>;
+  if (plot.map_size.x == 0u) {
+    lands[0] = 1.0;
+    return lands;
+  }
+  let wander = vec2f(
+    patches(foot / (WANDER * plot.spacing), child(plot.seed, WANDER_X)),
+    patches(foot / (WANDER * plot.spacing), child(plot.seed, WANDER_Z))) - 0.5;
+  let at = (foot - plot.map_corner) / plot.spacing + 1.5 * wander;
+  for (var i = 0u; i < 4u; i++) {
+    let step = vec2i(vec2u(i & 1u, i >> 1u));
+    let spot = vec2u(clamp(vec2i(floor(at)) + step, vec2i(0), vec2i(plot.map_size) - 1));
+    let near = select(1.0 - fract(at), fract(at), step == vec2i(1));
+    let land = map[spot.y * plot.map_size.x + spot.x];
+    if (land < MOST_LANDS) {
+      lands[land] += near.x * near.y;
+    }
+  }
+  return lands;
+}
+
 /// What a place is like before anything grows there.
-fn site_at(foot: vec2f) -> Site {
-  let water = mix(land.water.x, land.water.y, patches(foot / land.grain, child(land.seed, WATER)));
-  let cleared = mix(land.cleared.x, land.cleared.y, patches(foot / land.grain, child(land.seed, CLEARED)));
-  return Site(1.0, water, cleared, 0.0);
+fn site_at(foot: vec2f, lands: array<f32, MOST_LANDS>) -> Site {
+  var site = Site(1.0, 0.0, 0.0, NOTHING);
+  var most = 0.0;
+  var total = 0.0;
+  for (var i = 0u; i < MOST_LANDS; i++) {
+    let share = lands[i];
+    if (share > 0.0) {
+      let land = plot.lands[i];
+      site.water += share * mix(land.water.x, land.water.y, patches(foot / land.grain, child(plot.seed, WATER)));
+      site.cleared += share * mix(land.cleared.x, land.cleared.y, patches(foot / land.grain, child(plot.seed, CLEARED)));
+      total += share;
+      if (share > most) {
+        most = share;
+        site.land = i;
+      }
+    }
+  }
+  site.water /= max(total, 1e-6);
+  site.cleared /= max(total, 1e-6);
+  return site;
 }
 
 /// How well a kind does somewhere: 0 outside its range, and 1 except near its
@@ -199,6 +256,10 @@ fn patches(at: vec2f, key: u32) -> f32 {
 /// How far apart the groves of a kind are, in metres.
 const GROVE = 24.0;
 
+/// How far it is from one bend to the next of the line between two lands, in
+/// spacings of the map.
+const WANDER = 4.0;
+
 // What is decided about a cell, besides the numbers of plant.wgsl.
 const ACROSS = 1u;
 const ALONG = 2u;
@@ -207,4 +268,6 @@ const SEED = 4u;
 const AGE = 5u;
 const WATER = 6u;
 const CLEARED = 7u;
+const WANDER_X = 8u;
+const WANDER_Z = 9u;
 const DIMENSION = 3000u;  // as in bush.mjs
