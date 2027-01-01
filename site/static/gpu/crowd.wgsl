@@ -62,10 +62,11 @@ const MOST_LEAVES = 16384u;
 const MOST_SHOOTS = 1024u;
 
 /// How tall a plant is in the picture, in pixels, when it is first drawn in full
-/// detail, with its twigs, and with its branches.
+/// detail, with its twigs, with its branches, and with its stems.
 const NEAR = 500.0;
 const TWIGS_SHOW = 260.0;
 const BRANCHES_SHOW = 45.0;
+const STEMS_SHOW = 8.0;
 
 const LEAVES_PER_PIXEL = 0.2;
 const LONGEST_IN_PIXELS = 4.0;
@@ -104,7 +105,8 @@ fn sift(@builtin(global_invocation_id) id: vec3u) {
     enlist(select(shortest(count, MOST_LEAVES), 0u, near), vec2u(id.x, count));
   }
 
-  var count = bodies[body].stems;
+  var count = 0u;
+  if (tall > STEMS_SHOW) { count = bodies[body].stems; }
   if (tall > BRANCHES_SHOW) { count = bodies[body].inner; }
   if (tall > TWIGS_SHOW) { count = bodies[body].shoots; }
   if (count > 0u) {

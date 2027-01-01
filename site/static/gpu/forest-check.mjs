@@ -165,7 +165,7 @@ export async function createChecks(device) {
       });
     }],
 
-    ['A crowd draws each plant in sight once, with its leaves and with its shoots', async () => {
+    ['A crowd draws each plant in sight once, with its leaves and, unless they are too small to show, with its shoots', async () => {
       const stage = await Stage.create(device, await readText(new URL('./stage.wgsl', import.meta.url)));
       const crowd = await Crowd.create(device, stage);
       const own = await Planter.create(device);
@@ -175,15 +175,20 @@ export async function createChecks(device) {
       own.plant({ position: [0, 0, 0], dimensions: [side, 0, side], seed: 1 }, land);
       crowd.place(own);
       stage.light(upTo(8, (n) => [((n & 1) - 0.5) * side, ((n >> 1) & 1) * 20, ((n >> 2) - 0.5) * side]));
-      const encoder = device.createCommandEncoder();
-      crowd.sift(encoder, { shadows: 2048 });  // the sun sees the whole plot
-      device.queue.submit([encoder.finish()]);
-      const [counts, plants] = await Promise.all([crowd.drawn(crowd.sights[1]), own.standing()]);
-      const sum = (some) => some.reduce((a, b) => a + b);
-      const [leaves, shoots] = [sum(counts.slice(0, counts.length / 2)), sum(counts.slice(counts.length / 2))];
+      const drawn = async (height) => {
+        const encoder = device.createCommandEncoder();
+        crowd.sift(encoder, { shadows: height });  // the sun sees the whole plot
+        device.queue.submit([encoder.finish()]);
+        const counts = await crowd.drawn(crowd.sights[1]);
+        return [counts.slice(0, counts.length / 2), counts.slice(counts.length / 2)].map((some) => some.reduce((a, b) => a + b));
+      };
+      const plants = await own.standing();
+      const [leaves, shoots] = await drawn(2048);
+      const small = await drawn(16);
       const woody = plants.filter(({ kind }) => !kind.tuft).length;
       expect(leaves === plants.length, `${plants.length} plants stand, but ${leaves} are drawn with leaves`);
       expect(shoots === woody, `${woody} plants have shoots, but ${shoots} are drawn with them`);
+      expect(small[0] === plants.length && small[1] === 0, `in a picture 16 pixels high, ${small[0]} are drawn with leaves and ${small[1]} with shoots`);
       return `${leaves.toLocaleString('en')} plants, ${shoots} of them with shoots`;
     }],
   ];
