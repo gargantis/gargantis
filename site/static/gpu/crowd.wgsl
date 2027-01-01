@@ -68,6 +68,7 @@ const TWIGS_SHOW = 260.0;
 const BRANCHES_SHOW = 45.0;
 
 const LEAVES_PER_PIXEL = 0.2;
+const LONGEST_IN_PIXELS = 4.0;
 const FEWEST_LEAVES = 10.0;
 
 @compute @workgroup_size(64)
@@ -130,8 +131,8 @@ const SHOOT_CORNERS = 64u;  // and for each shoot's: nine rings of six
 const SIDES = 6u;
 const RINGS = 8u;
 
-/// How many times its length a leaf may be drawn, and how wide it and a blade of
-/// grass may be, as shares of that length.
+/// How many times its length a leaf may be drawn where that shows, and how wide it
+/// and a blade of grass may be, as shares of that length.
 const LONGEST = 5.0;
 const WIDEST = 0.6;
 const WIDEST_BLADE = 0.3;
@@ -157,11 +158,15 @@ fn leaf_vertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) inst
   let fewer = f32(bodies[body].leaves) / f32(entry.y);
   let is_tuft = bodies[body].shoots == 0u;
   let width = min(blade.width * fewer, max(blade.width, select(WIDEST, WIDEST_BLADE, is_tuft)));
-  if (!is_tuft) { leaf.length *= min(sqrt(fewer * blade.width / width), LONGEST); }
-  blade.width = width;
   let size = plant.dimensions / bodies[body].dimensions;
   leaf.base *= size;
   leaf.length *= (size.x + size.y + size.z) / 3.0;
+  if (!is_tuft) {
+    // Far away a leaf of a few pixels shows no shape, so there it may be as long as that.
+    let pixel = sqrt(LEAVES_PER_PIXEL * 0.5 * plant.dimensions.y * (plant.dimensions.x + plant.dimensions.z) / f32(entry.y));
+    leaf.length = min(leaf.length * sqrt(fewer * blade.width / width), max(LONGEST * leaf.length, LONGEST_IN_PIXELS * pixel));
+  }
+  blade.width = width;
 
   var surface = on_blade(placed_leaf(leaf, plant.position, plant.orientation), vertex % LEAF_CORNERS, blade, petal);
   if (is_tuft) { surface.openness *= mix(0.4, 1.0, surface.blade.y); }
