@@ -166,7 +166,7 @@ export async function createChecks(device) {
     }],
 
     ['A crowd draws each plant in sight once, with its leaves and with its shoots', async () => {
-      const stage = await Stage.create(device, await readText('stage.wgsl'));
+      const stage = await Stage.create(device, await readText(new URL('./stage.wgsl', import.meta.url)));
       const crowd = await Crowd.create(device, stage);
       const own = await Planter.create(device);
       const land = LANDS['River bank'];

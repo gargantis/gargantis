@@ -54,7 +54,9 @@ export class Crowd extends Store {
     crowd.siftLayout = layout('sift', bound(COMPUTE, 'uniform'), bound(COMPUTE, 'storage'), bound(COMPUTE, 'storage'));
     crowd.listLayout = layout('list', bound(VERTEX, 'read-only-storage', { hasDynamicOffset: true }));
 
-    const [plant, look, own] = await Promise.all(['plant.wgsl', 'plant-look.wgsl', 'crowd.wgsl'].map(readText));
+    const [plant, look, own] = await Promise.all([
+      new URL('./plant.wgsl', import.meta.url), new URL('./plant-look.wgsl', import.meta.url), new URL('./crowd.wgsl', import.meta.url),
+    ].map(readText));
     const module = device.createShaderModule({ label: 'crowd', code: [plant, stage.source, look, own].join('\n') });
     const pipeline = (label, vertex, fragment) =>
       stage.pipeline(label, module, { vertex, fragment, topology: 'triangle-list', groups: [crowd.layout, crowd.listLayout] });

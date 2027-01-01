@@ -29,7 +29,7 @@ const OPENING = [
 ];
 
 export async function show(host, device) {
-  const stage = await Stage.create(device, await readText('stage.wgsl'));
+  const stage = await Stage.create(device, await readText(new URL('./stage.wgsl', import.meta.url)));
   const forest = await Forest.create(device, stage);
   stage.props.push(forest);
   let focus = [0, 1, 0];
@@ -162,7 +162,9 @@ class Forest {
       label: 'ground',
       entries: [{ binding: 0, visibility: VERTEX | FRAGMENT, buffer: {} }, { binding: 1, visibility: FRAGMENT, buffer: { type: 'read-only-storage' } }],
     });
-    const code = (await Promise.all(['plant.wgsl', 'stage.wgsl', 'forest-demo.wgsl'].map(readText))).join('\n');
+    const code = (await Promise.all([
+      new URL('./plant.wgsl', import.meta.url), new URL('./stage.wgsl', import.meta.url), new URL('./forest-demo.wgsl', import.meta.url),
+    ].map(readText))).join('\n');
     const module = device.createShaderModule({ label: 'ground', code });
     forest.ground = await stage.pipeline('ground', module, { vertex: 'ground_vertex', fragment: 'ground_fragment', topology: 'triangle-strip', groups: [forest.layout] });
     return forest;

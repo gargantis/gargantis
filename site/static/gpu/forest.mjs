@@ -144,7 +144,7 @@ export class Planter extends Store {
 
   static async create(device) {
     const planter = new Planter(device);
-    const code = (await Promise.all(['plant.wgsl', 'forest.wgsl'].map(readText))).join('\n');
+    const code = (await Promise.all([new URL('./plant.wgsl', import.meta.url), new URL('./forest.wgsl', import.meta.url)].map(readText))).join('\n');
     const module = device.createShaderModule({ label: 'forest.wgsl', code });
     const bound = (binding, type, more) => ({ binding, visibility: GPUShaderStage.COMPUTE, buffer: { type, ...more } });
     planter.layout = device.createBindGroupLayout({

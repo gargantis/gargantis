@@ -237,7 +237,7 @@ function linearColour(light, chroma, hue) {
 /** Grows bushes and trees. After grow(), its buffers hold every branch and leaf,
  *  bush by bush, and a bush's petals come after its leaves. */
 export class BushGrower extends Grower {
-  static shader = 'bush.wgsl';
+  static shader = new URL('./bush.wgsl', import.meta.url);
 
   /** How many parts the last grow() made. The petals are among the leaves. */
   total = { branches: 0, leaves: 0, petals: 0, flowers: 0 };

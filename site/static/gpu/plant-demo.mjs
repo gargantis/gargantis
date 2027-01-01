@@ -45,7 +45,7 @@ export function metres(table) {
  *  - name, names: what one of them is called, and several
  *  - SPECIES: each species they can start from, the first one first */
 export async function showPlants(host, device, { name, names, SPECIES }) {
-  const stage = await Stage.create(device, await readText('stage.wgsl'));
+  const stage = await Stage.create(device, await readText(new URL('./stage.wgsl', import.meta.url)));
   const grower = await BushGrower.create(device);
   const bed = await Bed.create(device, stage, grower);
   stage.props.push(bed);
@@ -292,7 +292,10 @@ class Bed {
       ],
     });
 
-    const code = (await Promise.all(['plant.wgsl', 'stage.wgsl', 'plant-look.wgsl', 'plant-demo.wgsl'].map(readText))).join('\n');
+    const code = (await Promise.all([
+      new URL('./plant.wgsl', import.meta.url), new URL('./stage.wgsl', import.meta.url), new URL('./plant-look.wgsl', import.meta.url),
+      new URL('./plant-demo.wgsl', import.meta.url),
+    ].map(readText))).join('\n');
     const module = device.createShaderModule({ label: 'plant demo', code });
     const pipeline = (label, vertex, fragment, topology = 'triangle-strip') =>
       stage.pipeline(label, module, { vertex, fragment, topology, groups: [bed.layout] });

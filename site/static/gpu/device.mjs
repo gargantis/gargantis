@@ -1,5 +1,5 @@
-// Opens the graphics processor and the files beside this one, or says in plain
-// words why it cannot.
+// Opens the graphics processor and reads the shaders, or says in plain words why it
+// cannot.
 
 export async function openDevice() {
   if (!isSecureContext) throw new Error('WebGPU only works on a secure page. Open this one over https or from localhost.');
@@ -9,8 +9,10 @@ export async function openDevice() {
   return adapter.requestDevice();
 }
 
-export async function readText(name) {
-  const response = await fetch(new URL(name, import.meta.url));
-  if (!response.ok) throw new Error(`Could not load ${name} (${response.status}).`);
+/** The text at an address. Write one as new URL('./plant.wgsl', import.meta.url), name
+ *  and all: in that form a bundler finds the file as well. */
+export async function readText(address) {
+  const response = await fetch(address);
+  if (!response.ok) throw new Error(`Could not load ${address} (${response.status}).`);
   return response.text();
 }

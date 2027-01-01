@@ -55,7 +55,7 @@ export const FLOWERS = complete({
 /** Grows tufts, all of one species in one call. After grow(), its buffer of leaves
  *  holds their blades, tuft by tuft. */
 export class TuftGrower extends Grower {
-  static shader = 'tuft.wgsl';
+  static shader = new URL('./tuft.wgsl', import.meta.url);
 
   grow(tufts, species) {
     const { device, buffers } = this;

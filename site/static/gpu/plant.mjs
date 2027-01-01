@@ -51,10 +51,10 @@ export class Grower extends Store {
   runs = [];
 
   static async create(device) {
-    const code = (await Promise.all(['plant.wgsl', this.shader].map(readText))).join('\n');
-    const module = device.createShaderModule({ label: this.shader, code });
+    const code = (await Promise.all([new URL('./plant.wgsl', import.meta.url), this.shader].map(readText))).join('\n');
+    const module = device.createShaderModule({ label: this.name, code });
     const pipeline = await device.createComputePipelineAsync({
-      label: this.shader, layout: 'auto', compute: { module, entryPoint: 'grow' },
+      label: this.name, layout: 'auto', compute: { module, entryPoint: 'grow' },
     });
     return new this(device, pipeline);
   }
