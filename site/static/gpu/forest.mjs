@@ -95,6 +95,7 @@ export const LANDS = {
 
 // As in forest.wgsl.
 const LAND_BYTES = 32;
+const PLOT_BYTES = 304;
 const KIND_BYTES = 104;
 const STOREY_BYTES = 40;
 const SITE_BYTES = 16;
@@ -106,8 +107,15 @@ const NOTHING = 0xffffffff;
 /** A map of which land lies where: spots in rows, `spacing` metres apart, each with
  *  the number of its land or NOTHING. Beyond its edges it goes on as at the edge.
  *  Plots that are to meet without a seam need maps that agree where they overlap,
- *  spot for spot. */
+ *  spot for spot.
+ *
+ *  The ground is level unless the map also has `ground`, which holds eight numbers
+ *  for each spot: the x, y and z of where it lies; its water, as a least (past 1 it
+ *  lies under water, and nothing grows there); the x and z of the direction that is
+ *  up; and two that are spare. */
 export class LandMap {
+  ground = null;
+
   /** One land from corner to corner, each an x and a z. */
   constructor(low, high, spacing, land = 0) {
     this.corner = low;
@@ -143,11 +151,11 @@ export class Planter extends Store {
       label: 'forest',
       entries: [
         bound(0, 'uniform'), bound(1, 'read-only-storage'), bound(2, 'read-only-storage'), bound(3, 'storage'), bound(4, 'storage'),
-        bound(5, 'read-only-storage'), bound(6, 'uniform', { hasDynamicOffset: true }),
+        bound(5, 'read-only-storage'), bound(6, 'read-only-storage'), bound(7, 'uniform', { hasDynamicOffset: true }),
       ],
     });
     const layout = device.createPipelineLayout({ label: 'forest', bindGroupLayouts: [planter.layout] });
-    [planter.sprout, planter.thin] = await Promise.all(['sprout', 'thin'].map((entryPoint) =>
+    [planter.sprout, planter.thin, planter.settle] = await Promise.all(['sprout', 'thin', 'settle'].map((entryPoint) =>
       device.createComputePipelineAsync({ label: entryPoint, layout, compute: { module, entryPoint } })));
     return planter;
   }
@@ -155,56 +163,63 @@ export class Planter extends Store {
   /** Plant a plot: { position, dimensions, seed }, of which the position is the
    *  middle of its ground. Its height is left to the plants. It belongs to one
    *  land, or to several, each where a LandMap says. `needs` changes what some
-   *  kinds need: { Oak: { light: [0.4, 1] } }. */
-  plant({ position: [x, , z], dimensions: [width, , depth], seed }, land, { map, needs = {} } = {}) {
+   *  kinds need: { Oak: { light: [0.4, 1] } }. `radii` holds a storey's plants to
+   *  so many metres from the middle, one number for each of STOREYS: grass need
+   *  not reach as far as trees do. */
+  plant({ position: [x, , z], dimensions: [width, , depth], seed }, land, { map, needs = {}, radii = [] } = {}) {
     const { device, buffers } = this;
     const lands = [land].flat();
     if (lands.length > MOST_LANDS) throw new RangeError(`A plot can have ${MOST_LANDS} lands, not ${lands.length}.`);
     this.plot = { low: [x - width / 2, z - depth / 2], high: [x + width / 2, z + depth / 2] };
     this.kinds = kindsOf(lands, needs);
-    this.storeys = laidOut(this.kinds, this.plot);
+    this.storeys = laidOut(this.kinds, this.plot, radii);
     this.places = this.storeys.reduce((sum, { size }) => sum + size[0] * size[1], 0);
 
-    const packed = new Float32Array(MOST_LANDS * LAND_BYTES / 4 + 8);
+    const packed = new Float32Array(PLOT_BYTES / 4);
     lands.forEach(({ water, cleared, grain }, i) => packed.set([...water, ...cleared, grain], i * LAND_BYTES / 4));
     const after = MOST_LANDS * LAND_BYTES / 4;
-    if (map) packed.set([...map.corner, 0, 0, map.spacing], after);
-    new Uint32Array(packed.buffer).set(map?.size ?? [0, 0], after + 2);
-    new Uint32Array(packed.buffer).set([seed, this.places], after + 5);
-    this.fit('land', packed.byteLength, GPUBufferUsage.UNIFORM);
-    this.fit('map', map ? map.lands.byteLength : 4);
-    if (map) device.queue.writeBuffer(buffers.map, 0, map.lands);
+    packed.set([...this.plot.low, ...this.plot.high], after);
+    if (map) packed.set([...map.corner, 0, 0, map.spacing], after + 4);
+    new Uint32Array(packed.buffer).set(map?.size ?? [0, 0], after + 6);
+    new Uint32Array(packed.buffer).set([seed, this.places, map?.ground ? 1 : 0], after + 9);
+    this.fit('plot', packed.byteLength, GPUBufferUsage.UNIFORM);
+    for (const [name, data] of [['map', map?.lands], ['ground', map?.ground]]) {
+      this.fit(name, data?.byteLength ?? 4);
+      if (data) device.queue.writeBuffer(buffers[name], 0, data);
+    }
     this.fit('kinds', this.kinds.length * KIND_BYTES);
     this.fit('storeys', STOREYS.length * STOREY_BYTES);
     this.fit('plants', 2 * this.places * PLANT_BYTES);  // and the sprouts
     this.fit('sites', this.places * SITE_BYTES);
     this.fit('now', STOREYS.length * NOW_STRIDE, GPUBufferUsage.UNIFORM);
-    device.queue.writeBuffer(buffers.land, 0, packed);
+    device.queue.writeBuffer(buffers.plot, 0, packed);
     device.queue.writeBuffer(buffers.kinds, 0, packKinds(this.kinds));
     device.queue.writeBuffer(buffers.storeys, 0, packStoreys(this.storeys));
     STOREYS.forEach((_, i) => device.queue.writeBuffer(buffers.now, i * NOW_STRIDE, new Uint32Array([i, 0, 0, 0])));
 
     const group = device.createBindGroup({
       label: 'forest', layout: this.layout,
-      entries: ['land', 'kinds', 'storeys', 'plants', 'sites', 'map', 'now'].map((name, binding) =>
+      entries: ['plot', 'kinds', 'storeys', 'plants', 'sites', 'map', 'ground', 'now'].map((name, binding) =>
         ({ binding, resource: { buffer: buffers[name], ...(name === 'now' && { size: 16 }) } })),
     });
     const encoder = device.createCommandEncoder({ label: 'forest' });
     const pass = encoder.beginComputePass({ label: 'forest' });
-    this.storeys.forEach(({ size }, i) => {
+    const run = (...steps) => this.storeys.forEach(({ size }, i) => {
       pass.setBindGroup(0, group, [i * NOW_STRIDE]);
-      for (const pipeline of [this.sprout, this.thin]) {
-        pass.setPipeline(pipeline);
+      for (const step of steps) {
+        pass.setPipeline(step);
         pass.dispatchWorkgroups(...size.map((cells) => Math.ceil(cells / 8)));
       }
     });
+    run(this.sprout, this.thin);
+    run(this.settle);  // once no storey needs to know any more where another grew on the sheet
     pass.end();
     device.queue.submit([encoder.finish()]);
   }
 
   /** Copy back what stands on the plot. */
   async standing() {
-    const { kinds, storeys, places, plot } = this;
+    const { kinds, storeys, places } = this;
     const [plants, sites] = await Promise.all([this.read('plants', places * PLANT_BYTES), this.read('sites', places * SITE_BYTES)]);
     const [whole, floats, site, siteWhole] = [new Uint32Array(plants), new Float32Array(plants), new Float32Array(sites), new Uint32Array(sites)];
     const found = [];
@@ -212,7 +227,7 @@ export class Planter extends Store {
       for (let place = first; place < first + size[0] * size[1]; place++) {
         const at = place * PLANT_BYTES / 4;
         const [x, y, z] = floats.subarray(at, at + 3);
-        if (whole[at + 11] === NOTHING || x < plot.low[0] || z < plot.low[1] || x >= plot.high[0] || z >= plot.high[1]) continue;
+        if (whole[at + 11] === NOTHING) continue;
         const [light, water, cleared] = site.subarray(place * 4, place * 4 + 3);
         found.push({
           storey, kind: kinds[whole[at + 11]], position: [x, y, z], seed: whole[at + 3],
@@ -238,20 +253,26 @@ function kindsOf(lands, needs) {
 
 /** The cells of each storey. A storey reaches beyond the plot as far as anything
  *  there can matter to what stands on it, through any of the storeys below. */
-function laidOut(kinds, { low, high }) {
+function laidOut(kinds, { low, high }, radii) {
   const storeys = [];
-  let asked = 0;  // how far out the storeys below ask for its light
+  // Ground is a pair of corners. This is where the storeys below ask for light.
+  let asked = [[Infinity, Infinity], [-Infinity, -Infinity]];
+  const wider = ([least, most], by) => [least.map((x) => x - by), most.map((x) => x + by)];
+  const both = (a, b) => [a[0].map((x, axis) => Math.min(x, b[0][axis])), a[1].map((x, axis) => Math.max(x, b[1][axis]))];
   for (let i = STOREYS.length - 1; i >= 0; i--) {
     const { cell } = STOREYS[i];
     const own = kinds.filter(({ storey }) => storey === i);
     if (own.length > MOST_KINDS) throw new RangeError(`A land can have ${MOST_KINDS} kinds of ${STOREYS[i].names}, not ${own.length}.`);
     const reach = Math.max(0, ...own.map(({ species: { dimensions: [width, , depth] }, age }) => (width[1] + depth[1]) / 4 * age[1]));
-    const right = asked && asked + reach;     // as far as its plants have to be the right ones
-    const beyond = right + 2 * reach;         // and so its sprouts, which thin each other
-    asked = Math.max(asked, beyond + reach);
-    const corner = low.map((least) => Math.floor((least - beyond) / cell));
-    const size = high.map((most, axis) => Math.floor((most + beyond) / cell) - corner[axis] + 1);
-    storeys.unshift({ corner, size, cell, reach, firstKind: kinds.findIndex(({ storey }) => storey === i), kinds: own.length });
+    const radius = radii[i] ?? 1e9;
+    const middle = low.map((least, axis) => (least + high[axis]) / 2);
+    const wanted = [low.map((least, axis) => Math.max(least, middle[axis] - radius)), high.map((most, axis) => Math.min(most, middle[axis] + radius))];
+    const right = both(wanted, wider(asked, reach));  // where its plants have to be the right ones
+    const sprouts = wider(right, 2 * reach);          // and so its sprouts, which thin each other
+    asked = both(asked, wider(sprouts, reach));
+    const corner = sprouts[0].map((least) => Math.floor(least / cell));
+    const size = sprouts[1].map((most, axis) => Math.floor(most / cell) - corner[axis] + 1);
+    storeys.unshift({ corner, size, cell, reach, radius, firstKind: kinds.findIndex(({ storey }) => storey === i), kinds: own.length });
   }
   let first = 0;
   for (const storey of storeys) {
@@ -276,11 +297,11 @@ function packKinds(kinds) {
 function packStoreys(storeys) {
   const whole = new Int32Array(storeys.length * STOREY_BYTES / 4);
   const floats = new Float32Array(whole.buffer);
-  storeys.forEach(({ corner, size, cell, reach, first, firstKind, kinds }, i) => {
+  storeys.forEach(({ corner, size, cell, reach, radius, first, firstKind, kinds }, i) => {
     const at = i * STOREY_BYTES / 4;
     whole.set([...corner, ...size], at);
-    floats.set([cell, reach], at + 4);
-    whole.set([first, firstKind, kinds], at + 6);
+    floats.set([cell, reach, radius], at + 4);
+    whole.set([first, firstKind, kinds], at + 7);
   });
   return whole;
 }

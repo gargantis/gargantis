@@ -21,15 +21,28 @@
 // So kinds that need light keep apart, and those that bear shade crowd together
 // and fill in below. Edges, glades and undergrowth follow from that. Nothing
 // here places them.
+//
+// All of this is worked out on a flat sheet, by x and z. At the end the plants
+// settle: each is stood where the map says that its place of the sheet lies.
 
 /// What the plants of a plot share.
 struct Plot {
   lands: array<Land, MOST_LANDS>,
+  low: vec2f,         // its least x and z
+  high: vec2f,        // and its most
   map_corner: vec2f,  // the first spot of the map, by its x and z
   map_size: vec2u,    // how many spots there are along x and z, or none where the first land covers all
   spacing: f32,       // from one spot to the next, in metres
   seed: u32,
   places: u32,        // how many plants there is room for. The sprouts come after them.
+  has_ground: u32,    // whether each spot says where it lies. If not, the sheet is the ground.
+}
+
+/// Where a spot of the map lies.
+struct Ground {
+  position: vec3f,
+  water: f32,  // it is at least this wet. Past 1 it lies under water, where nothing grows.
+  up: vec2f,   // the x and the z of the direction that plants grow in
 }
 
 /// What the ground of a wood, a meadow or anything between is like.
@@ -60,6 +73,7 @@ struct Storey {
   size: vec2u,    // how many cells there are along x and z
   cell: f32,      // the side of a cell, in metres
   reach: f32,     // half the width of its widest crown
+  radius: f32,    // how far from the middle of the plot its plants are wanted, in metres
   first: u32,     // where its plants begin
   first_kind: u32,
   kinds: u32,
@@ -71,7 +85,8 @@ struct Storey {
 @group(0) @binding(3) var<storage, read_write> plants: array<Plant>;
 @group(0) @binding(4) var<storage, read_write> sites: array<Site>;
 @group(0) @binding(5) var<storage, read> map: array<u32>;  // the land of each spot, or NOTHING where nothing grows
-@group(0) @binding(6) var<uniform> now: vec4u;             // x is the storey that is growing
+@group(0) @binding(6) var<storage, read> ground: array<Ground>;
+@group(0) @binding(7) var<uniform> now: vec4u;             // x is the storey that is growing
 
 const MOST_LANDS = 8u;   // of one plot
 const MOST_KINDS = 16u;  // of one storey
@@ -111,7 +126,7 @@ fn sprout(@builtin(global_invocation_id) id: vec3u) {
   var plant: Plant;
   plant.kind = NOTHING;
   var left = draw(key, KIND) * max(total, 1.0);
-  for (var i = 0u; i < storey.kinds && plant.kind == NOTHING; i++) {
+  for (var i = 0u; i < storey.kinds && plant.kind == NOTHING && site.water <= 1.0; i++) {
     left -= chances[i];
     if (left < 0.0) {
       plant.kind = storey.first_kind + i;
@@ -152,6 +167,59 @@ fn thin(@builtin(global_invocation_id) id: vec3u) {
     }
   }
   plants[place] = plant;
+}
+
+@compute @workgroup_size(8, 8)
+fn settle(@builtin(global_invocation_id) id: vec3u) {
+  let storey = storeys[now.x];
+  if (any(id.xy >= storey.size)) {
+    return;
+  }
+  let place = storey.first + id.y * storey.size.x + id.x;
+  var plant = plants[place];
+  if (plant.kind == NOTHING) {
+    return;
+  }
+
+  // Beyond the plot they have done their part. Where a storey ends before it, they
+  // grow fewer towards the end, so that no edge shows.
+  let foot = plant.position.xz;
+  let away = distance(foot, 0.5 * (plot.low + plot.high));
+  if (any(foot < plot.low) || any(foot >= plot.high) || away > storey.radius * (1.0 - 0.25 * draw(plant.seed, RIM))) {
+    plant.kind = NOTHING;
+  } else if (plot.has_ground != 0u) {
+    let here = ground_at(foot);
+    plant.position = here.position;
+    let up = vec3f(here.up.x, sqrt(max(1.0 - dot(here.up, here.up), 0.0)), here.up.y);
+    plant.orientation = turned(from_y_to(up), plant.orientation);
+  }
+  plants[place] = plant;
+}
+
+/// The ground at a point of the sheet, in the flat between the four spots round it.
+fn ground_at(foot: vec2f) -> Ground {
+  let at = clamp((foot - plot.map_corner) / plot.spacing, vec2f(0.0), vec2f(plot.map_size - 1u));
+  let corner = min(vec2u(at), plot.map_size - 2u);
+  let t = at - vec2f(corner);
+  let first = corner.y * plot.map_size.x + corner.x;
+  let near = between(ground[first], ground[first + 1u], t.x);
+  let far = between(ground[first + plot.map_size.x], ground[first + plot.map_size.x + 1u], t.x);
+  return between(near, far, t.y);
+}
+
+fn between(a: Ground, b: Ground, t: f32) -> Ground {
+  return Ground(mix(a.position, b.position, t), mix(a.water, b.water, t), mix(a.up, b.up, t));
+}
+
+/// The quaternion of the shortest turn that swings +y onto a direction.
+fn from_y_to(up: vec3f) -> vec4f {
+  let half_way = unit(up + vec3f(0.0, 1.0, 0.0));
+  return vec4f(half_way.z, 0.0, -half_way.x, half_way.y);
+}
+
+/// The quaternion of one turn after another: first b, then a.
+fn turned(a: vec4f, b: vec4f) -> vec4f {
+  return vec4f(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz));
 }
 
 /// The share of the light that a storey leaves to a crown of this radius, past
@@ -236,6 +304,9 @@ fn site_at(foot: vec2f, lands: array<f32, MOST_LANDS>) -> Site {
   }
   site.water /= max(total, 1e-6);
   site.cleared /= max(total, 1e-6);
+  if (plot.has_ground != 0u) {
+    site.water = max(site.water, ground_at(foot).water);
+  }
   return site;
 }
 
@@ -270,4 +341,5 @@ const WATER = 6u;
 const CLEARED = 7u;
 const WANDER_X = 8u;
 const WANDER_Z = 9u;
+const RIM = 10u;
 const DIMENSION = 3000u;  // as in bush.mjs

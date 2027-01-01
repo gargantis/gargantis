@@ -136,7 +136,7 @@ export class Crowd extends Store {
   }
 
   /** Take over the plants of a planter, once it has planted them. */
-  place({ buffers: { plants, sites }, kinds, places, plot }) {
+  place({ buffers: { plants, sites }, kinds, places }) {
     const { device, buffers } = this;
     this.fit('stock', kinds.length * 8);
     device.queue.writeBuffer(buffers.stock, 0, new Uint32Array(kinds.flatMap(({ name }) => [this.firstBody[name], BODIES])));
@@ -148,10 +148,9 @@ export class Crowd extends Store {
     this.room = Math.ceil(places / ROW) * ROW;
     const listBytes = this.room * ENTRY_BYTES;
     for (const sight of this.sights) {
-      sight.fit('sight', 32, GPUBufferUsage.UNIFORM);
+      sight.fit('sight', 16, GPUBufferUsage.UNIFORM);
       sight.fit('lists', 2 * LISTS * listBytes);
       sight.fit('draws', this.draws.byteLength, GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT);
-      sight.plot = [...plot.low, ...plot.high];
       sight.sift = device.createBindGroup({
         label: 'sift', layout: this.siftLayout,
         entries: ['sight', 'lists', 'draws'].map((name, binding) => ({ binding, resource: { buffer: sight.buffers[name] } })),
@@ -168,8 +167,8 @@ export class Crowd extends Store {
     for (const sight of this.sights) {
       const height = heights[sight.height];
       if (!height) continue;
-      const packed = new Float32Array([...sight.plot, height / 2, 0, 0, 0]);
-      new Uint32Array(packed.buffer).set([places, room], 5);
+      const packed = new Float32Array([height / 2, 0, 0, 0]);
+      new Uint32Array(packed.buffer).set([places, room], 1);
       device.queue.writeBuffer(sight.buffers.sight, 0, packed);
       device.queue.writeBuffer(sight.buffers.draws, 0, this.draws);
       const pass = encoder.beginComputePass({ label: 'sift' });

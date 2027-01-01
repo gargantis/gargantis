@@ -2,7 +2,7 @@
 // crowd.wgsl draws of it, checked on the GPU at hand. check.html runs these, all at
 // once. A check throws when it fails and may return a line about what it measured.
 
-import { all, expect, generator, upTo } from './checks.mjs';
+import { all, dot, expect, generator, rotated, upTo } from './checks.mjs';
 import { Crowd } from './crowd.mjs';
 import { readText } from './device.mjs';
 import { KINDS, LANDS, LandMap, Planter } from './forest.mjs';
@@ -16,8 +16,8 @@ export async function createChecks(device) {
   mosaic.lands.forEach((_, i) => { mosaic.lands[i] = Math.floor((i % mosaic.size[0]) / 4) % lands.length; });
 
   /** Plant a plot and read back what stands on it. */
-  function plant(land, { at = [0, 0], side = 40, seed = 1, map } = {}) {
-    planter.plant({ position: [at[0], 0, at[1]], dimensions: [side, 0, side], seed }, land, { map });
+  function plant(land, { at = [0, 0], side = 40, seed = 1, map, radii } = {}) {
+    planter.plant({ position: [at[0], 0, at[1]], dimensions: [side, 0, side], seed }, land, { map, radii });
     return planter.standing();
   }
 
@@ -60,6 +60,50 @@ export async function createChecks(device) {
       expect(trees[0] > 50 && trees[1] === 0, `${trees[0]} trees stand in the wood and ${trees[1]} in the meadow`);
       expect(counts[1].length > 1000 && counts[2].length === 0, `${counts[1].length} plants grow in the meadow and ${counts[2].length} on bare ground`);
       return `${trees[0]} trees in the wood, ${counts[1].length.toLocaleString('en')} plants in the meadow, none on bare ground`;
+    }],
+
+    ['Plants stand on the ground that the map gives, square to it, and none under its water', async () => {
+      // The sheet is rolled up into part of a tube 100 m in radius, with a pond at the bottom.
+      const [radius, pond, spacing, side] = [100, 12, 2, 80];
+      const rolled = ([x, z]) => [radius * Math.sin(x / radius), radius * (1 - Math.cos(x / radius)), z];
+      const grounded = (spot) => {
+        const map = new LandMap([-side / 2, -side / 2], [side / 2, side / 2], spacing);
+        map.ground = new Float32Array(8 * map.lands.length);
+        map.lands.forEach((_, i) => map.ground.set(spot([i % map.size[0], Math.floor(i / map.size[0])].map((n, axis) => map.corner[axis] + n * spacing)), 8 * i));
+        return map;
+      };
+      const tube = grounded(([x, z]) =>
+        [...rolled([x, z]), Math.max(1 + (pond - Math.hypot(x, z)) / 10, 0), -Math.sin(x / radius), 0, 0, 0]);
+      const plants = await plant(LANDS['River bank'], { side, map: tube });
+      let most = 0;
+      for (const { kind, position: [x, y, z], orientation } of plants) {
+        const up = [-x / radius, 1 - y / radius, 0];  // to the axis
+        most = Math.max(most, Math.abs(1 - Math.hypot(...up)) * radius);
+        expect(dot(rotated([0, 1, 0], orientation), up) > 0.999, `a ${kind.name} at ${x}, ${y}, ${z} does not stand up`);
+        const sheet = Math.hypot(radius * Math.atan2(x, radius - y), z);
+        expect(sheet > pond - spacing / 2, `a ${kind.name} stands in the pond, ${sheet} m from its middle`);
+      }
+      expect(most < 0.01, `a plant stands ${most} m off the ground`);
+      const reeds = plants.filter(({ kind }) => kind.name === 'Reeds').map(({ position: [x, , z] }) => Math.hypot(x, z));
+      expect(reeds.filter((away) => away < pond + 4).length > 20, 'no reeds stand round the pond');
+
+      // Without water, a map that says where the ground lies moves plants and changes none.
+      const [flat, moved] = await all([undefined, grounded(([x, z]) => [x + 5, 7, z, 0, 0, 0, 0, 0])], (map) => plant(LANDS['River bank'], { side, map }));
+      expect(flat.length === moved.length && flat.every(({ seed, position: [x, , z] }, i) =>
+        moved[i].seed === seed && Math.hypot(moved[i].position[0] - x - 5, moved[i].position[1] - 7, moved[i].position[2] - z) < 1e-3),
+      'level ground 7 m up does not grow what level ground at 0 does');
+      return `${plants.length.toLocaleString('en')} plants, at most ${(1000 * most).toFixed(1)} mm off the ground`;
+    }],
+
+    ['A storey that is wanted less far out ends there, and is the same up to its rim', async () => {
+      const radii = [45, 30, 20, 10];
+      const whole = await plant(LANDS['Woods and meadows'], { side: 100 });
+      const held = await plant(LANDS['Woods and meadows'], { side: 100, radii });
+      const away = ({ position: [x, , z] }) => Math.hypot(x, z);
+      for (const one of held) expect(away(one) <= radii[one.storey], `a ${one.kind.name} stands ${away(one)} m out, in a storey of ${radii[one.storey]} m`);
+      const inner = (plants) => plants.filter((one) => away(one) < 0.75 * radii[one.storey]);
+      expect(inner(held).length > 300 && written(inner(held)) === written(inner(whole)), 'within their rims, the storeys are not the same');
+      return `${held.length.toLocaleString('en')} plants of ${whole.length.toLocaleString('en')}`;
     }],
 
     ['Every plant has the light, the water and the clearing that its kind needs', async () => {

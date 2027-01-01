@@ -174,10 +174,10 @@ class Forest {
       this.stale = false;
       planter.plant(this.plot, this.lands, this);
       crowd.place(planter);
-      planter.fit('ground', GROUND_BYTES, GPUBufferUsage.UNIFORM);
+      planter.fit('floor', GROUND_BYTES, GPUBufferUsage.UNIFORM);
       this.group = device.createBindGroup({
         label: 'ground', layout: this.layout,
-        entries: ['ground', 'sites'].map((name, binding) => ({ binding, resource: { buffer: planter.buffers[name] } })),
+        entries: ['floor', 'sites'].map((name, binding) => ({ binding, resource: { buffer: planter.buffers[name] } })),
       });
       this.#count();
     }
@@ -189,7 +189,7 @@ class Forest {
     whole.set([...corner, ...size], 4);
     floats[8] = cell;
     whole.set([first, this.shows], 9);
-    device.queue.writeBuffer(planter.buffers.ground, 0, floats);
+    device.queue.writeBuffer(planter.buffers.floor, 0, floats);
   }
 
   /** Tell what stands on the plot, once it is known. Strokes of the brush plant it

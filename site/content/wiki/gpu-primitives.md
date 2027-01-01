@@ -200,9 +200,9 @@ and `plant-demo.wgsl` put them on the screen.
 ### What it is given
 
 A forest takes the `position` of the middle of its plot, the `dimensions` of the
-plot and a `seed`. It has no `orientation`: its ground is level and square to the
-world's axes. Its meta-parameters are the **lands** that it belongs to, a **map**
-of which land lies where, and the **kinds** that grow there.
+plot and a `seed`. It has no `orientation`: it lies square to the world's axes. Its
+meta-parameters are the **lands** that it belongs to, a **map** of which land lies
+where, and the **kinds** that grow there.
 
 | A land's | What it says |
 |---|---|
@@ -218,6 +218,11 @@ land gives way to the next along a line that wanders, so what was put down with 
 round brush does not look round. Water and clearing change gradually across that
 line, which leaves room for the bushes that live at the edge of a wood. A plot can
 have eight lands. With only one, it needs no map.
+
+The ground is level unless the map says otherwise. Each spot can also say where it
+lies in space, which way is up there, and how wet it is at least. The forest is
+worked out on a flat sheet all the same, and its plants are then stood on that
+ground, so it can have hills and can bend. Where the map puts water, nothing grows.
 
 A kind is a species with its needs: the ranges of light, water and clearing that
 it lives with. Light is the share of full daylight that gets past taller plants. A
@@ -280,8 +285,9 @@ share one draw, whatever their species, so a forest takes 24 draws in all.
   specified**.
 - **Within a land the patches are random.** A scene says where a meadow goes, but
   the seed lays out its wet and its dry places.
-- **The ground is level**, and water shows only in what grows there: there are no
-  slopes, streams or ponds.
+- **Only the map knows of slopes and ponds.** The demo's own ground is level and
+  dry. And a hill takes no light from what grows behind it, since light is worked
+  out on the flat sheet.
 - **A plant keeps its shape.** Its neighbours may make it smaller or kill it, but a
   tree at the edge of a wood does not lean out to the light.
 

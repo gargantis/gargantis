@@ -36,8 +36,6 @@ fn body_of(plant: Plant) -> u32 {
 // Sifting.
 
 struct Sight {
-  low: vec2f,        // the plot, by its least x and z and its most
-  high: vec2f,
   half_height: f32,  // of the picture, in pixels
   places: u32,       // how many plants there may be
   room: u32,         // how many of them a list can hold
@@ -78,13 +76,13 @@ fn sift(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let plant = plants[id.x];
-  if (plant.kind == NOTHING || any(plant.position.xz < sight.low) || any(plant.position.xz >= sight.high)) {
+  if (plant.kind == NOTHING) {
     return;
   }
 
   // The ball round its box, in the picture. The sun sees all from the same
   // distance, and there clip.w is always 1.
-  let middle = plant.position + vec3f(0.0, 0.5 * plant.dimensions.y, 0.0);
+  let middle = plant.position + rotated(vec3f(0.0, 0.5 * plant.dimensions.y, 0.0), plant.orientation);
   let radius = 0.5 * length(plant.dimensions);
   let to_clip = view.clip_from_world;
   let clip = to_clip * vec4f(middle, 1.0);
