@@ -17,7 +17,7 @@ struct Ground {
 fn ground_vertex(@builtin(vertex_index) vertex: u32) -> FloorPoint {
   let at = mix(ground.low, ground.high, vec2f(f32(vertex & 1u), f32(vertex >> 1u)));
   let world = vec3f(at.x, 0.0, at.y);
-  return FloorPoint(view.clip_from_world * vec4f(world, 1.0), world);
+  return FloorPoint(on_screen(world), world);
 }
 
 @fragment
@@ -40,8 +40,8 @@ fn ground_fragment(point: FloorPoint) -> @location(0) vec4f {
   let litter = mix(vec3f(0.06, 0.045, 0.025), vec3f(0.14, 0.105, 0.06), speckle);
   let turf = mix(vec3f(0.2, 0.17, 0.07), vec3f(0.07, 0.105, 0.025), smoothstep(0.1, 0.45, site.y)) * (0.7 + 0.6 * speckle);
   let albedo = mix(litter, turf, smoothstep(0.15, 0.65, site.x));
-  let light = SUNLIGHT * sun.toward.y * sunlit(point.world) + ambient(vec3f(0.0, 1.0, 0.0)) * mix(0.3, 0.9, site.x);
-  return exposed(albedo * light);
+  let light = sunlight(point.world) * sun.toward.y + ambient(vec3f(0.0, 1.0, 0.0)) * mix(0.3, 0.9, site.x);
+  return seen(albedo * light, point.world);
 }
 
 /// The light, the water and the clearing at a point, smoothed between the cells.

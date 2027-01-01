@@ -52,7 +52,7 @@ fn on_tube(branch: Branch, along: f32, turns: f32, foot: f32, tip: f32, bark: ve
 
   var out: Surface;
   out.world = point_on(branch, along) + radius * (tip * axis + width * normal);
-  out.clip = view.clip_from_world * vec4f(out.world, 1.0);
+  out.clip = on_screen(out.world);
   out.normal = unit(width * normal + (tip - foot) * axis);
   out.colour = bark * (0.8 + 0.4 * branch.tint);
   out.openness = 0.6;
@@ -74,7 +74,7 @@ fn on_blade(leaf: Leaf, corner: u32, blade: Blade, petal: bool) -> Surface {
   var out: Surface;
   out.world = leaf.base + leaf.length *
     (along * unit(leaf.axis - curl * leaf.normal) + side * half_width * across);
-  out.clip = view.clip_from_world * vec4f(out.world, 1.0);
+  out.clip = on_screen(out.world);
   out.normal = unit(leaf.normal + 2.0 * curl * leaf.axis + 0.35 * side * across);
   out.colour = blade.colour * select(
     mix(vec3f(0.75, 0.8, 0.75), vec3f(1.25, 1.15, 1.0), leaf.tint), vec3f(0.9 + 0.2 * leaf.tint), petal);
@@ -88,8 +88,8 @@ fn on_blade(leaf: Leaf, corner: u32, blade: Blade, petal: bool) -> Surface {
 @fragment
 fn branch_fragment(surface: Surface) -> @location(0) vec4f {
   let normal = normalize(surface.normal);
-  let direct = max(dot(normal, sun.toward), 0.0) * sunlit(surface.world);
-  return exposed(surface.colour * (SUNLIGHT * direct + ambient(normal) * surface.openness));
+  let direct = max(dot(normal, sun.toward), 0.0) * sunlight(surface.world);
+  return seen(surface.colour * (direct + ambient(normal) * surface.openness), surface.world);
 }
 
 /// A leaf is thin: the face away from the sun glows with what comes through,
@@ -101,9 +101,9 @@ fn leaf_fragment(surface: Surface) -> @location(0) vec4f {
   let facing = dot(normal, sun.toward);
   let tinge = select(vec3f(1.1, 1.15, 0.45), vec3f(1.0), surface.petal == 1u);
   let through = tinge * max(-facing, 0.0) * 0.7;
-  let direct = (max(facing, 0.0) + through) * sunlit(surface.world);
+  let direct = (max(facing, 0.0) + through) * sunlight(surface.world);
   let marked = select(veined(surface.colour, surface.blade, surface.veins), hearted(surface.colour, surface.blade.y), surface.petal == 1u);
-  return exposed(marked * (SUNLIGHT * direct + ambient(normal) * surface.openness));
+  return seen(marked * (direct + ambient(normal) * surface.openness), surface.world);
 }
 
 /// A pale rib down the middle of a leaf and fainter veins off it, gone where

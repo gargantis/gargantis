@@ -35,6 +35,7 @@ export class Stage {
 
   static async create(device, source) {
     const stage = new Stage(device);
+    stage.source = source;
     const module = device.createShaderModule({ label: 'stage', code: source });
     stage.floor = await stage.pipeline('floor', module, {
       vertex: 'floor_vertex', fragment: 'floor_fragment', topology: 'triangle-strip', groups: [], behind: true,

@@ -43,7 +43,7 @@ fn box_vertex(@builtin(vertex_index) vertex: u32, @builtin(instance_index) insta
   corner[(axis + 1u) % 3u] = f32(edge & 1u);
   corner[(axis + 2u) % 3u] = f32(edge >> 1u);
   let local = (corner - vec3f(0.5, 0.0, 0.5)) * plant.dimensions;
-  return Edge(view.clip_from_world * vec4f(plant.position + rotated(local, plant.orientation), 1.0));
+  return Edge(on_screen(plant.position + rotated(local, plant.orientation)));
 }
 
 @fragment

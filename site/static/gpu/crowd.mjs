@@ -38,7 +38,10 @@ const LISTS = 12;
 const MOST_LEAVES = 16384;
 const MOST_SHOOTS = 1024;
 
-/** Draws the plants of a Planter as something that stands on the stage. */
+/** Draws the plants of a Planter as something that stands on a stage: a Stage, or
+ *  another renderer's own. Of that it needs the same source, the text of what
+ *  stage.wgsl does for a picture, a pipeline() and a cameraBuffer, and a sunBuffer
+ *  if it draws shadows. */
 export class Crowd extends Store {
   static async create(device, stage) {
     const crowd = new Crowd(device);
@@ -51,8 +54,8 @@ export class Crowd extends Store {
     crowd.siftLayout = layout('sift', bound(COMPUTE, 'uniform'), bound(COMPUTE, 'storage'), bound(COMPUTE, 'storage'));
     crowd.listLayout = layout('list', bound(VERTEX, 'read-only-storage', { hasDynamicOffset: true }));
 
-    const code = (await Promise.all(['plant.wgsl', 'stage.wgsl', 'plant-look.wgsl', 'crowd.wgsl'].map(readText))).join('\n');
-    const module = device.createShaderModule({ label: 'crowd', code });
+    const [plant, look, own] = await Promise.all(['plant.wgsl', 'plant-look.wgsl', 'crowd.wgsl'].map(readText));
+    const module = device.createShaderModule({ label: 'crowd', code: [plant, stage.source, look, own].join('\n') });
     const pipeline = (label, vertex, fragment) =>
       stage.pipeline(label, module, { vertex, fragment, topology: 'triangle-list', groups: [crowd.layout, crowd.listLayout] });
     [crowd.sifter, crowd.leaves, crowd.leafShadows, crowd.shoots, crowd.shootShadows] = await Promise.all([
@@ -62,15 +65,16 @@ export class Crowd extends Store {
         compute: { module, entryPoint: 'sift' },
       }),
       pipeline('crowd leaves', 'leaf_vertex', 'leaf_fragment'),
-      pipeline('crowd leaf shadows', 'leaf_vertex'),
+      stage.sunBuffer && pipeline('crowd leaf shadows', 'leaf_vertex'),
       pipeline('crowd shoots', 'shoot_vertex', 'branch_fragment'),
-      pipeline('crowd shoot shadows', 'shoot_vertex'),
+      stage.sunBuffer && pipeline('crowd shoot shadows', 'shoot_vertex'),
     ]);
 
     /** Who looks at the crowd, and what each has to draw. */
-    crowd.sights = [[stage.cameraBuffer, 'picture'], [stage.sunBuffer, 'shadows']].map(([view, height]) => Object.assign(new Store(device), {
-      height, view: device.createBindGroup({ label: 'view', layout: crowd.viewLayout, entries: [{ binding: 0, resource: { buffer: view, size: 80 } }] }),
-    }));
+    crowd.sights = [[stage.cameraBuffer, 'picture'], [stage.sunBuffer, 'shadows']].filter(([buffer]) => buffer).map(([buffer, height]) =>
+      Object.assign(new Store(device), {
+        height, view: device.createBindGroup({ label: 'view', layout: crowd.viewLayout, entries: [{ binding: 0, resource: { buffer } }] }),
+      }));
     crowd.growers = await Promise.all([BushGrower.create(device), TuftGrower.create(device)]);
     return crowd;
   }
